@@ -3,6 +3,7 @@ using System.Collections.Immutable;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Dungeon.Core.AbilityModel;
 using Dungeon.Core.ClassModel;
 using Dungeon.Core.Content;
 using Dungeon.Core.Damage;
@@ -18,7 +19,9 @@ namespace Dungeon.Core.MonsterModel;
 /// absent ability is 0, and <c>armour</c>, <c>reaction</c> and <c>family</c> may be absent. An armed monster has a
 /// <c>loadout</c> and an unarmed one has none. Every other key is required, and no other is allowed. A record is read in the order of its type, but with its gear and its at-wills before its
 /// attacks. Each has its name in <c>strings/en.json</c>, at <c>&lt;id&gt;.name</c>. A field or a value of the design that no code
-/// reads yet is refused by name, with the step it arrives with.
+/// reads yet is refused by name, with the step it arrives with. Every id of a loaded record resolves: its at-wills and its
+/// reaction to abilities that a monster may have, its gear to items without properties that fit their places. Monsters need
+/// the tuning, <see cref="MonsterTuningKind"/>'s.
 /// </summary>
 public sealed class MonstersKind : ContentKind, INamedRecordSource
 {
@@ -41,6 +44,9 @@ public sealed class MonstersKind : ContentKind, INamedRecordSource
     // Closed lists until M2-11 has theme records: a misspelt theme or family would load otherwise.
     private static readonly ImmutableArray<string> BuiltThemes = ["theme.kennel_wood"];
     private static readonly ImmutableArray<string> BuiltFamilies = ["hound"];
+
+    // What every monster may do, so no record lists it (ENM 5.5).
+    private static readonly ImmutableArray<string> UniversalActions = ["act.dash", "act.disengage", "act.dodge", "act.search"];
 
     // The values of the design that a later step brings, each under the key that is to hold it.
     private static readonly ImmutableArray<(string Key, string Value, string Step)> LaterValues =
@@ -97,9 +103,20 @@ public sealed class MonstersKind : ContentKind, INamedRecordSource
     public override void Resolve(ContentSet set)
     {
         var rows = set.RecordsIn(FileName);
+        if (!rows.IsEmpty && set.Find<MonsterTuning>(MonsterTuning.RecordId) is null)
+        {
+            throw Fail(RecordsPath, $"there is no {MonsterTuningKind.File}, and a monster's numbers come from it.");
+        }
+
         for (int i = 0; i < rows.Length; i++)
         {
-            ClassJson.NeedString(set, FileName, Member(Item(RecordsPath, i), "id"), rows[i].Id + ".name", StringField.Name);
+            string at = Item(RecordsPath, i);
+            var monster = (MonsterDefinition)rows[i];
+            ClassJson.NeedString(set, File, Member(at, "id"), monster.Id + ".name", StringField.Name);
+            ResolveAtWills(set, Member(at, "atWills"), monster);
+            ResolveAttacks(set, Member(at, "attacks"), monster.Attacks);
+            ResolveReaction(set, Member(at, "reaction"), monster.Reaction);
+            ResolveLoadout(set, Member(at, "loadout"), monster);
         }
     }
 
@@ -116,6 +133,125 @@ public sealed class MonstersKind : ContentKind, INamedRecordSource
 
         return names.MoveToImmutable();
     }
+
+    private static void ResolveAtWills(ContentSet set, string field, MonsterDefinition monster)
+    {
+        for (int i = 0; i < monster.AtWills.Length; i++)
+        {
+            string at = Item(field, i);
+            string id = monster.AtWills[i];
+            if (UniversalActions.Contains(id, StringComparer.Ordinal))
+            {
+                throw Fail(at, $"every monster may use \"{id}\", so no record lists it (ENM 5.5).");
+            }
+
+            var ability = ClassJson.NeedRecord<AbilityDefinition>(set, File, at, id, ClassJson.AbilitiesFile);
+            if (ability.Kind != AbilityKind.AtWill)
+            {
+                throw Fail(at, $"\"{id}\" is {ClassJson.Token(ability.Kind)}, not {ClassJson.Token(AbilityKind.AtWill)}.");
+            }
+
+            if (ability.Cost.Kind == CostKind.Bonus)
+            {
+                throw Fail(at, $"\"{id}\" costs a bonus action; a monster's bonus-action ability arrives with M1-23.");
+            }
+
+            if (ability.WeaponAttack && !monster.Attacks.Any(a => string.Equals(a.Ability, id, StringComparison.Ordinal)))
+            {
+                throw Fail(at, $"\"{id}\" is a weapon attack, and attacks has no row for it.");
+            }
+        }
+    }
+
+    // Each attack is one of the at-wills, so its record exists.
+    private static void ResolveAttacks(ContentSet set, string field, ImmutableArray<MonsterAttack> attacks)
+    {
+        for (int i = 0; i < attacks.Length; i++)
+        {
+            string at = Member(Item(field, i), "ability");
+            string id = attacks[i].Ability;
+
+            // Only a weapon attack may declare one.
+            if (set.Find<AbilityDefinition>(id)!.DeclaredAbility is null)
+            {
+                throw Fail(at, $"\"{id}\" is not a weapon attack that declares the ability it rolls (ENM 5.3).");
+            }
+
+            ClassJson.NeedString(set, File, at, $"ability.{id}.name", StringField.Name);
+        }
+    }
+
+    private static void ResolveReaction(ContentSet set, string field, string? id)
+    {
+        if (id is null)
+        {
+            return;
+        }
+
+        var ability = ClassJson.NeedRecord<AbilityDefinition>(set, File, field, id, ClassJson.AbilitiesFile);
+        if (ability.Reaction is null or { Trigger: ReactionTrigger.LeaveZone })
+        {
+            throw Fail(
+                field, $"\"{id}\" is not a reaction beyond the opportunity attack, which every monster has (ENM 9.1).");
+        }
+    }
+
+    private static void ResolveLoadout(ContentSet set, string field, MonsterDefinition monster)
+    {
+        if (monster.Loadout is not { } loadout)
+        {
+            return;
+        }
+
+        var main = Gear(set, Member(field, "mainHand"), loadout.MainHand, ItemCategory.Weapon, "a weapon");
+        NeedAttackWith(monster, MonsterWeapon.MainHand, Member(field, "mainHand"), loadout.MainHand);
+        if (loadout.OffHand is { } offHand)
+        {
+            string at = Member(field, "offHand");
+            Gear(set, at, offHand, ItemCategory.Shield, "a shield");
+            if (main.Slot == EquipSlot.TwoHand)
+            {
+                throw Fail(at, $"\"{loadout.MainHand}\" takes both hands.");
+            }
+        }
+
+        if (loadout.Spare is { } spare)
+        {
+            string at = Member(field, "spare");
+            Gear(set, at, spare, ItemCategory.Weapon, "a weapon");
+            NeedAttackWith(monster, MonsterWeapon.Spare, at, spare);
+        }
+
+        if (loadout.Armour is { } armour)
+        {
+            Gear(set, Member(field, "armour"), armour, ItemCategory.Armour, "armour");
+        }
+    }
+
+    // The item of one place of the loadout.
+    private static ItemDefinition Gear(ContentSet set, string field, string id, ItemCategory category, string what)
+    {
+        var item = ClassJson.NeedRecord<ItemDefinition>(set, File, field, id, ItemsKind.File);
+        if (item.Category != category)
+        {
+            throw Fail(field, $"\"{id}\" is not {what}.");
+        }
+
+        return item.Properties.IsEmpty
+            ? item
+            : throw Fail(
+                field, $"\"{id}\" has properties; issue gear has none, and a carried notable arrives with M1-33 (ENM 15.1).");
+    }
+
+    private static void NeedAttackWith(MonsterDefinition monster, MonsterWeapon weapon, string field, string id)
+    {
+        if (!monster.Attacks.Any(a => a.Item == weapon))
+        {
+            throw Fail(field, $"no attack is made with \"{id}\".");
+        }
+    }
+
+    private static ContentLoadException Fail(string field, string problem) => new(File, field, problem);
 
     // The order of the reads decides which fault of a record is named.
     private static MonsterDefinition Monster(ContentFile file, string at, MonsterDto m)
