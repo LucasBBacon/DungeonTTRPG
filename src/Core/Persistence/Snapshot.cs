@@ -57,7 +57,7 @@ public static class Snapshot
     /// The only version this build reads and writes, shared with <see cref="CommandLog"/>.
     /// Version 33 (M1-21f): units carry <c>share</c>, null or <c>{nominal, expectedTenths}</c>; the run carries
     /// <c>experience</c>, <c>banked</c>, an array of <c>{member, nominal, expectedTenths}</c>, and
-    /// <c>antechamberCatchUpApplied</c>.
+    /// <c>antechamberCatchUpApplied</c>; the pending kind <c>LevelUp</c> is new.
     /// Version 32 (M1-21e): an <c>OnHit</c> decision's <c>options</c> may list 3, a take with Practised Hand, and a weapon
     /// frame's <c>payer</c> may be <c>PractisedHand</c>; no field is new.
     /// Version 31 (M1-21c): weapon frames carry <c>taken</c> and <c>payer</c>, both null but for the pending kind
@@ -258,10 +258,11 @@ public static class Snapshot
     /// same rules the core holds them to (M1-10 task 1; M1-11 task 1). A pending decision is checked by its kind: a shrine
     /// boon against the shrine it stands on, a reaction decision with its suspended use (M1-11 plan call 12) or suspended
     /// step (M1-14b plan call 7), whose structure only is checked here, its held events (M1-12a plan call 12) included; the
-    /// rules-dependent part waits for the answer. The items, the next item id and the coin are checked for structure by
+    /// rules-dependent part waits for the answer. So does the number of options of a level-up (M1-21f), whose unit, square and
+    /// options are checked with the experience. The items, the next item id and the coin are checked for structure by
     /// <c>GameState.CheckItems</c> (M1-15a plan call 2); an item location's kind and its fields are checked as they are
     /// read. The experience, the banked shares and the Forecourt's flag (M1-21f) are checked by
-    /// <c>GameState.CheckExperience</c>.
+    /// <c>GameState.CheckExperience</c>, and so is a level that the experience gives the hero and no decision asks about.
     /// </summary>
     public static GameState Load(string json) => PersistenceJson.Read<StateDto, GameState>(json, FromDto);
 
@@ -392,7 +393,8 @@ public static class Snapshot
 
             // Only a decision the rules can produce may be loaded. A shrine boon is checked here, because answering it
             // changes the source square and the unit; a reaction decision (M1-11 plan call 12), an on-hit decision (M1-16b-2
-            // Task 16) and a talent's decision (M1-21c) are checked with their suspended use by GameState.CheckRunState below.
+            // Task 16) and a talent's decision (M1-21c) are checked with their suspended use by GameState.CheckRunState below, and a
+            // level-up (M1-21f) with the experience by GameState.CheckExperience.
             if (pending.Kind == DecisionKind.ShrineBoon)
             {
                 CheckShrineDecision(pending, state, map);
@@ -449,7 +451,7 @@ public static class Snapshot
         GameState.CheckTurnIds(turnId, state.Units, combat);
         GameState.CheckSupply(supply);
         GameState.CheckRested(rested, tick, fightCount);
-        GameState.CheckExperience(state.Units, combat, ended, pending, experience, banked, toppedUp);
+        GameState.CheckExperience(state.Units, state.Hero, combat, ended, pending, experience, banked, toppedUp);
 
         return state with
         {

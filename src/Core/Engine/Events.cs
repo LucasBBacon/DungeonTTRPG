@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Dungeon.Core.AbilityModel;
+using Dungeon.Core.ClassModel;
 using Dungeon.Core.Combat;
 using Dungeon.Core.Conditions;
 using Dungeon.Core.Damage;
@@ -530,8 +531,9 @@ public sealed record RestCompleted(RestMark Mark) : GameEvent;
 
 /// <summary>
 /// The party's short rest was interrupted (M1-18b; AB 15.2) after <paramref name="Ticks"/> whole ticks, 0 to
-/// <see cref="Rests.Ticks"/>: a fight began or an enemy came into view. The last of the rest's events. The rest spent no
-/// supply and gave nothing. It is not folded, and it raises no rule event.
+/// <see cref="Rests.Ticks"/>: a fight began, an enemy came into view, or a level-up waits for its answer (M1-21f), whose
+/// <see cref="DecisionRequested"/> comes before this. The last of the rest's events. The rest spent no supply and
+/// gave nothing. It is not folded, and it raises no rule event.
 /// </summary>
 public sealed record RestInterrupted(int Ticks) : GameEvent;
 
@@ -558,3 +560,15 @@ public sealed record ExperienceGained(int Total, ImmutableArray<PaidShare> Share
 /// then equal. It is not folded, and it raises no rule event.
 /// </summary>
 public sealed record AntechamberCatchUp(int From, int To, int Overflow) : GameEvent;
+
+/// <summary>
+/// <paramref name="Unit"/> has taken the level <paramref name="Level"/> (M1-21f; AB 6.9; CL 7.3, 7.4; <see cref="LevelUps"/>) with
+/// the pick <paramref name="Picked"/>, a talent's id or a subclass's as <paramref name="Choice"/> says.
+/// <paramref name="Abilities"/> are the ids of the abilities the class grants at the level that the unit did not hold, sorted.
+/// The level gave <paramref name="HpGained"/> HP, and the unit has <paramref name="HpAfter"/>: there is no
+/// <see cref="HealApplied"/>, because a level-up is not a heal (DH 7.4). It follows the <see cref="DecisionResolved"/> of the
+/// question, and the ends of what the HP cured follow it. It is not folded, and it raises no rule event. The record compares
+/// <paramref name="Abilities"/> by reference; compare them with <c>SequenceEqual</c>.
+/// </summary>
+public sealed record LevelGained(
+    UnitId Unit, int Level, LadderChoice Choice, string Picked, ImmutableArray<string> Abilities, int HpGained, int HpAfter) : GameEvent;

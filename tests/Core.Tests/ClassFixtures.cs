@@ -41,7 +41,7 @@ internal static class ClassFixtures
 
     /// <summary>
     /// <see cref="Created"/> raised to <paramref name="level"/> with these picks, at full HP (21, 31 and 41): the hero that the
-    /// level-ups of M1-21f give. No play reaches it before.
+    /// level-ups of a run give (M1-21f; <see cref="LevelUpDecisionTests"/> compares the two), without the level-ups.
     /// </summary>
     public static Unit Levelled(int id, int x, int y, int level, string? talent = null, string? subclass = null)
     {

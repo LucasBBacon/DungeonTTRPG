@@ -155,8 +155,9 @@ public sealed record Unit(
 /// A unit's class (M1-19b; CL 7.4): <see cref="Id"/> is the class record's id, and <see cref="Stances"/> the ids of the
 /// stances the unit has learned, ordinal-sorted and distinct; an uninitialised array is held as an empty one. The picks of
 /// the unit's level-ups (M1-21b; CL 7.3, 7.4) are <see cref="Talents"/>, talent ids held as the stances are, and
-/// <see cref="Subclass"/>, the subclass id or null. A unit may lack a pick of its level: a level-up may still wait for its
-/// choice. The class level is <see cref="UnitStats.Level"/>. <see cref="GameState.Create"/> checks the form of the ids and
+/// <see cref="Subclass"/>, the subclass id or null. In a run a level arrives with its pick (<see cref="ClassModel.LevelUps"/>,
+/// M1-21f), so no level waits for one; a unit that lacks a pick of its level is accepted all the same. The class level is
+/// <see cref="UnitStats.Level"/>. <see cref="GameState.Create"/> checks the form of the ids and
 /// the first level of each kind of pick, not that an id names a record or that the class offers it: that needs the rules
 /// (<see cref="ClassModel.Classes.Picks"/>).
 /// </summary>
@@ -260,9 +261,11 @@ public readonly record struct DecisionId(int Value);
 /// already taken and paid for acts on that hit, for a user whose talent changes it (M1-21c), with the suspended attack held in
 /// <see cref="GameState.Resolution"/>; its options are two or more, ascending, and option <c>0</c> is always the ability as
 /// its record has it. The others are other moves of the target (Pivot, M1-21c), or a Shove before the push, <c>1 = for
-/// Prone</c> and <c>2 = for one square more</c> (Drive Through, M1-21d). Written by name.
+/// Prone</c> and <c>2 = for one square more</c> (Drive Through, M1-21d); <see cref="LevelUp"/>, which pick the hero takes at
+/// its next level (M1-21f; AB 6.9), out of combat and with nothing suspended: its options are the places of the level's picks in the class's
+/// ladder, from 0, and its source is the hero's square. Written by name.
 /// </summary>
-public enum DecisionKind { ShrineBoon, Reaction, OnHit, OnHitTalent }
+public enum DecisionKind { ShrineBoon, Reaction, OnHit, OnHitTalent, LevelUp }
 
 /// <summary>A choice the game is waiting on. While one is pending, only an answer to it is valid.</summary>
 public sealed record PendingDecision(
@@ -304,7 +307,8 @@ public readonly record struct RestMark(long Tick, int FightCount);
 /// writes it, and nothing clears it, because a later tick or fight no longer matches it.
 /// <see cref="Experience"/> (M1-21f; ENM 16) is the hero's total, from 0 and with no upper bound. <see cref="Banked"/> holds the
 /// shares of the foes that have left the state and are not yet paid for, sorted by unit, each once; outside combat it is empty
-/// unless a decision is pending or the run has ended. <see cref="AntechamberCatchUpApplied"/> is true once the Forecourt Top-up
+/// unless a decision other than a level-up is pending or the run has ended.
+/// <see cref="AntechamberCatchUpApplied"/> is true once the Forecourt Top-up
 /// (RS 9.4) has run, and the total is then at least <see cref="ExperienceRules.ForecourtTotal"/>.
 /// Two states with the same contents are not equal
 /// with <c>==</c> or <c>Equals</c> (the map and the arrays compare by reference); compare
@@ -1451,11 +1455,15 @@ public sealed record GameState(
     /// <summary>
     /// Refuses experience (M1-21f) the run cannot hold: a negative total; the Forecourt's flag on a total below
     /// <see cref="ExperienceRules.ForecourtTotal"/>, since nothing lowers a total; banked shares that are not sorted by unit,
-    /// each once, or whose unit is still in the state, or that are out of a share's bounds; and a bank with no fight, no
-    /// pending decision and no run end, where it would have been paid.
+    /// each once, or whose unit is still in the state, or that are out of a share's bounds; and, with no fight and no run end, a
+    /// bank with no decision pending or a level-up, where it would have been paid. It also holds the level-up to the run
+    /// (<see cref="ClassModel.LevelUps"/>): a level that the experience gives <paramref name="hero"/> in such a state is refused
+    /// when no decision is pending, and a pending <see cref="DecisionKind.LevelUp"/> is refused when it is not the hero's, when no
+    /// level is owed, when its source is not the hero's square, and when its options do not run from 0. That their number is
+    /// that of the class's picks needs the rules, so the answer checks it.
     /// </summary>
     internal static void CheckExperience(
-        ImmutableArray<Unit> units, CombatState? combat, RunEnd? ended, PendingDecision? pending, int experience,
+        ImmutableArray<Unit> units, UnitId? hero, CombatState? combat, RunEnd? ended, PendingDecision? pending, int experience,
         ImmutableArray<BankedShare> banked, bool toppedUp)
     {
         if (experience < 0)
@@ -1489,10 +1497,55 @@ public sealed record GameState(
             CheckShare(nominal, tenths, $"Invalid run: the banked share of unit {member.Value}", nameof(banked));
         }
 
-        if (!banked.IsEmpty && combat is null && pending is null && ended is null)
+        // No fight and no run end: here the settle loop pays the bank, then asks about a level, unless another decision waits.
+        bool calm = combat is null && ended is null;
+        if (!banked.IsEmpty && calm && pending is null or { Kind: DecisionKind.LevelUp })
         {
             throw new ArgumentException(
-                "Invalid run: experience is banked outside combat, with no pending decision and no run end.", nameof(banked));
+                "Invalid run: shares are banked outside combat, with no run end and no decision pending but a level-up; they are paid at once there.",
+                nameof(banked));
+        }
+
+        var leveller = hero is { } id ? units.FirstOrDefault(u => u.Id == id) : null;
+        bool owed = calm && leveller is not null && ClassModel.LevelUps.Owed(leveller, experience);
+        if (owed && pending is null)
+        {
+            throw new ArgumentException(
+                $"Invalid run: experience {experience} gives unit {leveller!.Id.Value} a level above {leveller.Stats.Level}, and no decision asks about it.",
+                nameof(pending));
+        }
+
+        if (pending is { Kind: DecisionKind.LevelUp })
+        {
+            CheckLevelUp(pending, leveller, owed);
+        }
+    }
+
+    // A pending level-up (M1-21f): what LevelUps.Request asks, but for the number of options, which needs the class.
+    private static void CheckLevelUp(PendingDecision pending, Unit? hero, bool owed)
+    {
+        if (!owed || pending.Unit != hero!.Id)
+        {
+            throw new ArgumentException(
+                $"Invalid run: a level-up of unit {pending.Unit.Value} is pending; a level-up is the hero's, out of combat, for a level that its experience gives.",
+                nameof(pending));
+        }
+
+        if (pending.Source != hero.Pos)
+        {
+            throw new ArgumentException(
+                $"Invalid run: the pending level-up's source is ({pending.Source.X}, {pending.Source.Y}); its source is the hero's square, ({hero.Pos.X}, {hero.Pos.Y}).",
+                nameof(pending));
+        }
+
+        for (int i = 0; i < pending.Options.Length; i++)
+        {
+            if (pending.Options[i] != i)
+            {
+                throw new ArgumentException(
+                    $"Invalid run: option {i} of the pending level-up is {pending.Options[i]}; its options are 0 and up, each once.",
+                    nameof(pending));
+            }
         }
     }
 
