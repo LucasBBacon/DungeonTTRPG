@@ -203,7 +203,9 @@ public class LevelUpDecisionTests
                 "\"act.shove_prone\"]}, {\"level\": 2, \"abilities\": [\"act.test_a\", \"act.test_b\", \"react.opportunity\"]}, {\"level\": 3, \"abilities\": [\"act.test_c\"]}]")));
         var hero = ClassFixtures.Created(1, 1, 1);
         Assert.Contains("react.opportunity", hero.Abilities);
-        var r = Pick(Settled(Calm(7, 270, hero), rules).State, Pivot, rules);
+        var asked = Settled(Calm(7, 270, hero), rules).State;
+        Assert.All(LevelUps.Card(rules, asked)!.Options, option => Assert.Equal<string>(["act.test_a", "act.test_b"], option.Abilities));
+        var r = Pick(asked, Pivot, rules);
         Assert.Equal<string>(["act.test_a", "act.test_b"], Gained(r).Abilities);
         Assert.Equal(hero.Abilities.Concat(["act.test_a", "act.test_b"]).Order(StringComparer.Ordinal), r.State.FindUnit(H)!.Abilities);
     }

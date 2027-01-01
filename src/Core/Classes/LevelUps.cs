@@ -9,6 +9,33 @@ using Dungeon.Core.Stats;
 namespace Dungeon.Core.ClassModel;
 
 /// <summary>
+/// What the card of a pending level-up shows (M1-21f; AB 10.3; <see cref="LevelUps.Card"/>): the level <paramref name="Level"/>,
+/// what is chosen there, the id of the pick the class recommends, and the hero's maximum HP and Recovery before it.
+/// <paramref name="Overflow"/> is the experience past the Forecourt Top-up's total once the Top-up has acted, else 0. That is
+/// right up to level 3, the last of M1; M2-04 drops it above. <paramref name="Options"/> are in the order of the decision's, so
+/// the place of one is the index that answers with it. The record compares them by reference.
+/// </summary>
+public sealed record LevelUpCard(
+    int Level,
+    LadderChoice Choice,
+    string Recommended,
+    long MaxHp,
+    long Recovery,
+    int Overflow,
+    ImmutableArray<LevelUpOption> Options);
+
+/// <summary>
+/// One pick of a <see cref="LevelUpCard"/>, a talent's id or a subclass's, and the hero as it would be with it: its maximum HP, HP
+/// and Recovery, the abilities it would gain from the class, sorted, and the pools whose maximum would change, ordinal by id. The
+/// record compares the two lists by reference.
+/// </summary>
+public sealed record LevelUpOption(
+    string Id, long MaxHp, int Hp, long Recovery, ImmutableArray<string> Abilities, ImmutableArray<PoolChange> Pools);
+
+/// <summary>A pool whose maximum a pick of a level-up changes, from <paramref name="Before"/> to <paramref name="After"/>.</summary>
+public sealed record PoolChange(string PoolId, long Before, long After);
+
+/// <summary>
 /// The hero's level-ups (M1-21f; AB 6.9; CL 7.3, 7.4; D-03 item 4): out of combat a level that the experience gives is asked about
 /// at once, as a <see cref="DecisionKind.LevelUp"/> decision with one option for each pick of the level, and the level rises with
 /// the answer. So several levels are taken one after the other, and while one waits nothing else can be done.
@@ -89,6 +116,49 @@ public static class LevelUps
                 .. cured,
             ],
             next with { Units = next.Units.Replace(raised, grown) });
+    }
+
+    /// <summary>
+    /// What the pending level-up's card shows, or null where no level-up is pending. Each option is read from the state that its
+    /// answer would give (<see cref="Resolve"/>), so the card and the answer cannot differ. It changes nothing. Throws
+    /// <see cref="InvalidOperationException"/>, as the answer does, when the number of options is not the level's.
+    /// </summary>
+    public static LevelUpCard? Card(RulesContext rules, GameState s)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(s);
+        if (s.Pending is not { Kind: DecisionKind.LevelUp } pending)
+        {
+            return null;
+        }
+
+        var (_, row) = NextRow(rules, HitPoints.Find(s, pending.Unit));
+        return new LevelUpCard(
+            row.Level,
+            row.Choice,
+            row.Recommended!, // Only the creation row has none.
+            HitPoints.Max(rules, s, pending.Unit),
+            HitPoints.Recovery(rules, s, pending.Unit),
+            s.AntechamberCatchUpApplied ? Math.Max(0, s.Experience - ExperienceRules.ForecourtTotal) : 0,
+            [.. Enumerable.Range(0, pending.Options.Length).Select(index => Option(rules, s, pending, index))]);
+    }
+
+    private static LevelUpOption Option(RulesContext rules, GameState s, PendingDecision pending, int index)
+    {
+        var (events, next) = Resolve(rules, s, pending, index);
+        var gained = events.OfType<LevelGained>().Single();
+        return new LevelUpOption(
+            gained.Picked,
+            HitPoints.Max(rules, next, pending.Unit),
+            gained.HpAfter,
+            HitPoints.Recovery(rules, next, pending.Unit),
+            gained.Abilities,
+            [
+                .. rules.Pools
+                    .Select(pool => new PoolChange(
+                        pool.Id, Pools.Max(rules, s, pending.Unit, pool.Id), Pools.Max(rules, next, pending.Unit, pool.Id)))
+                    .Where(change => change.Before != change.After),
+            ]);
     }
 
     // The class of `hero` and the ladder's row for its next level, which exists up to ClassLevels.Built: the loader wants one row
