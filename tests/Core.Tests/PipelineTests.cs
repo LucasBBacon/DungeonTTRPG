@@ -9,7 +9,7 @@ using static Dungeon.Core.Tests.Fixtures;
 
 namespace Dungeon.Core.Tests;
 
-// The classes share their names with their namespaces, so name them explicitly inside this namespace.
+// The class shares its name with its namespace, so name it explicitly inside this namespace.
 using Conditions = Dungeon.Core.Conditions.Conditions;
 
 /// <summary>

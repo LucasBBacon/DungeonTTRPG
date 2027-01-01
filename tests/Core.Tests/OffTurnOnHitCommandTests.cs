@@ -6,7 +6,7 @@ using Xunit;
 using static Dungeon.Core.Tests.Fixtures;
 
 namespace Dungeon.Core.Tests;
-// The class shares its name with its namespace, so name it explicitly inside this namespace.
+
 /// <summary>
 /// M1-16d-2 Task 2 (owner answer 13; lead's calls 16, 17 and 18): <see cref="SetOnHitPolicyCommand"/>, its refusals, its
 /// lack of any tick or event, and the policy lasting for the run.

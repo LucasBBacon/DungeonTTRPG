@@ -21,8 +21,8 @@ namespace Dungeon.Core.Items;
 /// <see cref="ItemChargeSpent"/> (M1-16e-3 lead's call 6) raises an item's spent count of one property pool by 1; the fold
 /// has no rules, so legality is the emitter's (<see cref="ItemPools.CheckSpend"/>).
 /// <see cref="ItemUsed"/> (M1-18a) takes one dose of a stack, and the <see cref="ItemDestroyed"/> after the last dose removes
-/// it: a stack at count 0 exists only between those two events, and
-/// <see cref="GameState.CheckItems(GameState)"/> refuses one at load.
+/// it: a stack at count 0 exists only between those two events, and the checks
+/// of <see cref="GameState.CheckItems(GameState)"/> refuse one at load.
 /// </summary>
 public static class InventoryFold
 {
