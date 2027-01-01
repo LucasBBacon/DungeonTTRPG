@@ -6464,7 +6464,7 @@ Next step after merge: M1-21f (experience and the level-ups).
 
 ### M1-21f notes for owners
 
-M1-21f ([plan](../superpowers/plans/2027-01-01-m1-21f-levels.md)). PR: <!-- LEAD: the pull request's link -->. It is the last of six PRs for M1-21, and closes it.
+M1-21f ([plan](../superpowers/plans/2027-01-01-m1-21f-levels.md)). PR: [#154](https://github.com/LucasBBacon/DungeonTTRPG/pull/154). It is the last of six PRs for M1-21, and closes it.
 
 **What was built.** A foe may be worth experience. Its share is held when it dies and paid once: when the fight ends, or out
 of combat as soon as no question waits, 50% to 150% of it by the hero's level against the level its room expects. At 270 and
