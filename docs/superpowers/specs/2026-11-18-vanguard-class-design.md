@@ -482,6 +482,8 @@ without its repertoire.
    turn) the two compete for the same hit (6.7). **As built in M1-20f:**
    a cash-in is an option of the step-7 question, beside the paid take of
    the same Press or Empower, and takes the hit's one place as it does.
+   **As built in M1-21e:** Practised Hand is a further option of that
+   question, so the player picks which one pays.
 4. **Timing.** Every effect acts at step 7 or later, or on a later
    attack. No option changes its own roll (D5).
 5. **Reactions.** On another unit's turn, an option follows the per-unit
@@ -768,7 +770,8 @@ wielder's own turn.
 - **M1 scope (lead's call).** In M1 the cash-in menu is Press and the
   M1 Empower lines only; the signature alternative arrives with the M2
   signatures. A Practised Hand Empower is free, so it never sets
-  Momentum.
+  Momentum. **As built in M1-21e:** so it is, and it leaves a Momentum
+  on the target it hits in place.
 - **Practised Hand at levels 3–4 (lead's call).** With one attack a
   turn, a Weaponmaster's Momentum cash-in and Practised Hand compete for
   the same hit, because a hit takes one free effect (6.4 rule 3). Taking
@@ -1274,6 +1277,7 @@ class: each belongs to the pick that spends it. The validator is
 **As built in M1-21d:** `Allowances.Spend` spends one and raises
 `TurnAllowanceSpent`; a spend on the strike that opens a fight also
 counts for its owner's first turn. Drive Through's is the first.
+**As built in M1-21e:** Practised Hand's is the second.
 
 ### 7.10 Starting kit
 
@@ -1398,6 +1402,15 @@ half full / Never / Ask me (naming pass 5.9.14).
 | Retort Strike | `always`, `nonMinion` |
 | Stubborn Breath | `always` (the threshold is in the trigger) |
 | Stand Fast | not a reaction (automatic fill) |
+
+**As built in M1-21e:** the two defaults of Practised Hand are in code
+and apart from the policy for Techniques, which may be `never` while a
+Receive's hit takes the free line. `never` holds for every line on an
+opportunity attack, not for Push's alone. Where the policy for
+Techniques would pay for one, or for a weapon's own charge, on the same
+Receive, Practised Hand goes first, unless that policy is `ifKills` and
+a charge could make the kill. The player's change of the two is M1-25's.
+Decided by the lead under the owner's standing delegation.
 
 - **New policy filter `notWhileSquaredUpElsewhere`** (VG-11; ability
   7.3) **(lead's call)**. While you have an active Square Up, the
@@ -1547,6 +1560,14 @@ chosen weapon family (Chosen Arms is Later).
   - Shown by a "Form ready" glint (counts 0).
   - In M1, on-hit and Receive-hit lines only. The Parry-success and Graze
     timings are not needed with the default kit.
+  - **As built in M1-21e** (`PractisedHand`): on the hero's own turn, and
+    on the strike that opens a fight, it is an option of the step-7
+    question wherever the line would act. The allowance is spent when it
+    is taken, also if the damage then drops the target. A Cleave's hit
+    has no verb, so it is not offered there. With Drive Through's square
+    on the same hit the combined move may collide, since that part is not
+    the verb's (6.4 rule 6). Off turn: 7.12. No effect of M1 grants an
+    attack. The glint is M1-25's (`Queries.PractisedHandReady`).
 - **Borrowed Form** (signature, M2). Spend a Technique after a hit: the
   hit applies your **spare set's main-hand verb** instead of the active
   verb. It replaces only the active verb's effects from step 7 on;

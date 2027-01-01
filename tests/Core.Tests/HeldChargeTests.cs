@@ -406,7 +406,7 @@ public class HeldChargeTests
         Assert.DoesNotContain(KeepBack, asked.FindUnit(H)!.Abilities);
         var broken = asked with { Resolution = asked.Resolution with { Candidate = KeepBack } };
 
-        var e = Assert.Throws<InvalidOperationException>(() => Resolution.ContinueOnHit(R, broken, take));
+        var e = Assert.Throws<InvalidOperationException>(() => Resolution.ContinueOnHit(R, broken, take ? ChargePayer.Paid : null));
         Assert.Contains("nor granted by its weapon", e.Message);
     }
 }

@@ -188,8 +188,9 @@ public sealed record MovementStopped(UnitId Mover, UnitId By, string StanceId) :
 
 /// <summary>
 /// <paramref name="Unit"/> took Empower, and the line of the verb <paramref name="VerbId"/> acts on its hit on
-/// <paramref name="Target"/> (VG 6.6, a signature event of VG 7.1; M1-20e). What it paid is <see cref="AbilityCostPaid"/>'s to
-/// say. Raised by <see cref="AbilityModel.Resolution"/> once per such hit, after what the hit does to its target and before a
+/// <paramref name="Target"/> (VG 6.6, a signature event of VG 7.1; M1-20e). What paid is said by
+/// <see cref="AbilityCostPaid"/>, <see cref="MomentumCashedIn"/> or, for Practised Hand (M1-21e), <see cref="TurnAllowanceSpent"/>.
+/// Raised by <see cref="AbilityModel.Resolution"/> once per such hit, after what the hit does to its target and before a
 /// Skewer or a Cleave. It raises no rule event.
 /// </summary>
 public sealed record EmpowerApplied(UnitId Unit, UnitId Target, string VerbId) : GameEvent;

@@ -7,7 +7,9 @@ namespace Dungeon.Core.AbilityModel;
 
 /// <summary>
 /// The turn allowances (VG 7.9; M1-21d): pools that hold exactly 1 and come back at their owner's turn start
-/// (<see cref="ClassModel.PoolKind.TurnAllowance"/>), each spent by a feature or a talent as its effect happens.
+/// (<see cref="ClassModel.PoolKind.TurnAllowance"/>), each spent by a feature or a talent. The spender chooses the
+/// moment: Drive Through's goes as the Shove is made (<see cref="FreeShove.Make"/>), Practised Hand's at the take, before the damage
+/// (<see cref="PractisedHand.Spend"/>).
 /// </summary>
 internal static class Allowances
 {

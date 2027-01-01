@@ -1841,7 +1841,7 @@ public static class Engine
     /// Answers a weapon attack's step-7 <c>onHit</c> choice (M1-16b-2 Task 17; ruling 4; plan call 18):
     /// <see cref="DecisionResolved"/> with the chosen option, then the suspended attack continues
     /// (<see cref="Resolution.ContinueOnHit"/>): take pays the asked ability and lands its effects with the hit, take free (M1-20f) does so
-    /// for the user's Momentum, decline
+    /// for the user's Momentum, take with Practised Hand (M1-21e) for that feature's turn allowance, decline
     /// asks about the next one or lands the hit alone. A taken ability whose push a talent changes, or adds a Shove to, may
     /// ask once more before the landing (M1-21c, M1-21d; <see cref="ResolveOnHitTalent"/>). Nothing is drawn before the
     /// landing and no tick passes; the caller then dispatches the held events and this command's, and runs the settle loop,
@@ -1850,8 +1850,7 @@ public static class Engine
     private static StepResult ResolveOnHit(GameState state, PendingDecision pending, int optionIndex, RulesContext rules)
     {
         int option = pending.Options[optionIndex];
-        var (events, next) = Resolution.ContinueOnHit(
-            rules, state, take: option != Resolution.Decline, free: option == Resolution.TakeFree);
+        var (events, next) = Resolution.ContinueOnHit(rules, state, Resolution.PayerOf(option));
         return new StepResult(
             next,
             [new DecisionResolved(pending.Id, pending.Unit, option), .. events],

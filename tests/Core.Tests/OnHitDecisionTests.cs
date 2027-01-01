@@ -396,7 +396,7 @@ public class OnHitDecisionTests
         var asked = Use(TurnPoolRules, start, H, F).State;
         Assert.Empty(asked.FindUnit(H)!.Opener!.TurnPools);
 
-        var (events, next) = Resolution.ContinueOnHit(TurnPoolRules, asked, take: true);
+        var (events, next) = Resolution.ContinueOnHit(TurnPoolRules, asked, ChargePayer.Paid);
         Assert.Equal(new[] { new PoolSpend("pool.turn", 1) }, next.FindUnit(H)!.Opener!.TurnPools.ToArray());
         Assert.Equal(typeof(AbilityResolved), events[^1].GetType());
 
@@ -446,6 +446,16 @@ public class OnHitDecisionTests
 
     // --- Rules-dependent frame checks ---
 
+    [Fact]
+    public void Each_option_names_its_payer()
+    {
+        Assert.Null(Resolution.PayerOf(Resolution.Decline));
+        Assert.Equal(ChargePayer.Paid, Resolution.PayerOf(Resolution.Take));
+        Assert.Equal(ChargePayer.Momentum, Resolution.PayerOf(Resolution.TakeFree));
+        Assert.Equal(ChargePayer.PractisedHand, Resolution.PayerOf(Resolution.TakeWithHand));
+        Assert.Throws<InvalidOperationException>(() => Resolution.PayerOf(9));
+    }
+
     public static TheoryData<string, bool> BadFrames => new()
     {
         { "a candidate that is not onHit", false },
@@ -471,6 +481,6 @@ public class OnHitDecisionTests
             },
         };
 
-        Assert.Throws<InvalidOperationException>(() => Resolution.ContinueOnHit(R, broken, take));
+        Assert.Throws<InvalidOperationException>(() => Resolution.ContinueOnHit(R, broken, take ? ChargePayer.Paid : null));
     }
 }

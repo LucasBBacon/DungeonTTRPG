@@ -49,6 +49,7 @@ public enum UnitRank { Minion, Standard, Elite, Boss }
 /// in combat, and cleared at combat start and combat end. <see cref="OffTurnOnHit"/> is the unit's standing answer to the
 /// onHit choice on another unit's turn (M1-16d-2; owner answer 13), <see cref="OnHitPolicy.Never"/> by default; only a
 /// party unit may hold another policy (lead's call 16; foes stay never until M1-23), and it lasts for the run (AB 7.3).
+/// Practised Hand's free Empower line on a Receive does not follow it (M1-21e; VG 7.12).
 /// <see cref="Class"/> is the unit's class (M1-19b), or null for a unit without one; only a party unit of level 1 to
 /// <see cref="ClassLevels.Built"/> may have one. <see cref="EmpowerMarks"/> holds what the unit's Empower lines left for the
 /// rest of its turn (M1-20e; VG 6.6, 13.1), live while a mark's turn id is <see cref="GameState.TurnId"/>: sorted ordinal by
@@ -251,10 +252,10 @@ public readonly record struct DecisionId(int Value);
 /// an "ask me" reaction (M1-11 plan call 12; options <c>[0 = decline, 1 = take]</c>), with the suspended use held in
 /// <see cref="GameState.Resolution"/> or the suspended step in <see cref="GameState.Moving"/> (M1-14b plan call 7);
 /// <see cref="OnHit"/>, whether a party user takes an <c>onHit</c> ability on its weapon attack's hit (W 7.5 step 7;
-/// ruling 4; M1-16b-2 plan calls 17 to 19; options <c>[0 = decline, 1 = take]</c>, and <c>2 = take free</c> after them or in
-/// place of <c>1</c> where the user's Momentum allows it, M1-20f), with the suspended attack held in
-/// <see cref="GameState.Resolution"/>; <see cref="OnHitTalent"/>, how an <c>onHit</c> ability already taken and paid for acts
-/// on that hit, for a user whose talent changes it (M1-21c), with the suspended attack held in
+/// ruling 4; M1-16b-2 plan calls 17 to 19; options <c>0 = decline</c> and, ascending, one or more of <c>1 = take</c>,
+/// <c>2 = take free</c>, for the user's Momentum, M1-20f, and <c>3 = take with Practised Hand</c>, M1-21e), with the
+/// suspended attack held in <see cref="GameState.Resolution"/>; <see cref="OnHitTalent"/>, how an <c>onHit</c> ability
+/// already taken and paid for acts on that hit, for a user whose talent changes it (M1-21c), with the suspended attack held in
 /// <see cref="GameState.Resolution"/>; its options are two or more, ascending, and option <c>0</c> is always the ability as
 /// its record has it. The others are other moves of the target (Pivot, M1-21c), or a Shove before the push, <c>1 = for
 /// Prone</c> and <c>2 = for one square more</c> (Drive Through, M1-21d). Written by name.
@@ -656,8 +657,8 @@ public sealed record GameState(
     /// <c>Resolution.Continue</c>'s): a <see cref="DecisionKind.Reaction"/> decision, whose options are <c>[0, 1]</c>, is
     /// pending exactly when one of <paramref name="resolution"/> and <paramref name="moving"/> is set, never both
     /// (M1-14b plan call 7; a suspended step is checked by <see cref="CheckMoving"/>, and needs a reaction decision), and
-    /// a <see cref="DecisionKind.OnHit"/> decision, with options <c>[0, 1]</c>, <c>[0, 2]</c> or <c>[0, 1, 2]</c> (M1-20f), or a
-    /// <see cref="DecisionKind.OnHitTalent"/> decision, with two options or more, ascending from 0 (M1-21c), exactly when
+    /// a <see cref="DecisionKind.OnHit"/> decision, with option 0 and one or more of 1, 2 (M1-20f) and 3 (M1-21e), ascending,
+    /// or a <see cref="DecisionKind.OnHitTalent"/> decision, with two options or more, ascending from 0 (M1-21c), exactly when
     /// <paramref name="resolution"/> is (M1-16b-2 Task 16); a frame needs combat; its ability and candidate are content
     /// ids; its target is one of the three shapes, well formed; its user is in the state; its locked units are in unit
     /// order, each once, and <see cref="AbilityFrame.Index"/> is within them; the roll is well formed (faces 1 to 20, a
@@ -667,8 +668,9 @@ public sealed record GameState(
     /// names the reactor, on its square. Under an on-hit decision (ruling 4; plan calls 17 and 19), the frame has no
     /// window and no save difficulty, holds an attack mode, and its setup and roll hit; the user is a party unit holding
     /// the candidate, and holds the turn or, before round 1, is the opener; and the decision names the user, on its
-    /// square. A talent's decision is an on-hit decision in all of this but the candidate, which is a talent the user holds;
-    /// its frame also names a taken charge the user holds and a defined payer, and a user that paid with Momentum holds none
+    /// square. An on-hit decision that offers option 2 needs the user's Momentum on the unit hit (M1-20f), and one that offers
+    /// option 3 a user with a class (M1-21e). A talent's decision is an on-hit decision in all else but the
+    /// candidate, which is a talent the user holds; its frame also names a taken charge the user holds and a defined payer, and a user that paid with Momentum holds none
     /// (<see cref="CheckTaken"/>). Any other frame names no taken charge and no payer. In all three, the held events (M1-12a plan call 12) are initialised, each one of the closed set a suspended use can
     /// hold (<see cref="UnitDied"/>, <see cref="UnitMoved"/>, <see cref="AbilityResolved"/> with a content id,
     /// <see cref="ConditionApplied"/> and <see cref="ConditionEnded"/> with a positive seq, a content id and, for an end, a
@@ -697,11 +699,11 @@ public sealed record GameState(
                 "Invalid pending decision: a reaction decision's options are [0, 1] (decline, take).", nameof(pending));
         }
 
-        // M1-20f: 2 takes the candidate free, for Momentum (CheckOnHit).
-        if (onHit && !talent && !Lists(pending!.Options, 0, 1) && !Lists(pending.Options, 0, 2) && !Lists(pending.Options, 0, 1, 2))
+        // M1-20f: 2 takes the candidate free, for Momentum. M1-21e: 3 takes it with Practised Hand (CheckOnHit has both).
+        if (onHit && !talent && (!Ascends(pending!.Options) || pending.Options[^1] > 3))
         {
             throw new ArgumentException(
-                "Invalid pending decision: an on-hit decision's options are [0, 1], [0, 2] or [0, 1, 2] (decline, take, take free).",
+                "Invalid pending decision: an on-hit decision's options are 0 (decline) and one or more of 1 (take), 2 (take free) and 3 (take with Practised Hand), ascending.",
                 nameof(pending));
         }
 
@@ -995,13 +997,20 @@ public sealed record GameState(
         }
 
         // M1-20f (VG 6.7): the first question offers a free take on the unit the user holds Momentum against. Whether the
-        // candidate is one that Momentum takes needs the rules (ContinueOnHit). A talent's option 2 is a move
-        // or a Shove, not a free take.
+        // candidate is one that Momentum takes needs the rules (ContinueOnHit). A talent's options are moves or a Shove, so
+        // its 2 is no free take and its 3 no take with Practised Hand.
         bool talent = pending.Kind == DecisionKind.OnHitTalent;
         if (!talent && pending.Options.Contains(2) && user.Momentum?.Target != (f.Secondary ?? f.Locked[f.Index]))
         {
             throw new ArgumentException(
                 $"Invalid frame: the on-hit decision offers a free take, but the user {user.Id.Value} holds no momentum on the unit it hit.", param);
+        }
+
+        // M1-21e (VG 8.1): only a class gives Practised Hand. Whether the user's does, and has its use left, needs the rules.
+        if (!talent && pending.Options.Contains(3) && user.Class is null)
+        {
+            throw new ArgumentException(
+                $"Invalid frame: the on-hit decision offers Practised Hand, but the user {user.Id.Value} has no class.", param);
         }
 
         if (talent)

@@ -6,9 +6,10 @@ namespace Dungeon.Core.AbilityModel;
 
 /// <summary>
 /// What a hit's <c>onHit</c> ability was taken with (M1-21c; VG 6.7): <see cref="Paid"/>, its own cost;
-/// <see cref="Momentum"/>, the user's Momentum in place of it. Written by name.
+/// <see cref="Momentum"/>, the user's Momentum in place of it; <see cref="PractisedHand"/>, the once-per-round use of the
+/// feature Practised Hand in place of it (M1-21e; VG 8.1). Written by name.
 /// </summary>
-public enum ChargePayer { Paid, Momentum }
+public enum ChargePayer { Paid, Momentum, PractisedHand }
 
 /// <summary>
 /// An ability use suspended on an "ask me" reaction (M1-11 plan call 12; AB 7.3, 14.3), held in

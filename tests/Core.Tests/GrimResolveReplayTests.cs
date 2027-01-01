@@ -85,25 +85,25 @@ public class GrimResolveReplayTests
     }
 
     /// <summary>
-    /// No pick does anything yet but Pivot, Drive Through and, on Patch Up, Grim Resolve: the fights of <see cref="MomentumReplayTests"/>, which ask every older
-    /// question about what a hero's class gives it, give the same commands, events and end for a hero with any other picks as for one of
-    /// its level without, the picks themselves apart: a level-3 hero with both, and a level-2 hero, which has a talent alone.
+    /// Grim Resolve does nothing but on Patch Up: the fights of <see cref="MomentumReplayTests"/>, which ask about what a hero's class gives
+    /// it, give the same commands, events and end for a hero with it as for one of its level without, the pick itself apart. The other three
+    /// picks each act in a fight.
     /// </summary>
     [Theory]
-    [InlineData(3, Grim, Master)]
-    [InlineData(2, Grim, null)]
-    public void A_fight_without_Patch_Up_is_the_same_with_any_picks(int level, string talent, string? subclass)
+    [InlineData(3)]
+    [InlineData(2)]
+    public void A_fight_without_Patch_Up_is_the_same_with_Grim_Resolve(int level)
     {
         int cashed = 0;
         for (ulong seed = 1; seed <= 60; seed++)
         {
             var plain = MomentumReplayTests.Play("item.weapon.longsword", seed, hero: ClassFixtures.Levelled(1, 1, 1, level));
-            var picked = MomentumReplayTests.Play("item.weapon.longsword", seed, hero: ClassFixtures.Levelled(1, 1, 1, level, talent, subclass));
+            var picked = MomentumReplayTests.Play("item.weapon.longsword", seed, hero: ClassFixtures.Levelled(1, 1, 1, level, Grim));
 
             Assert.Equal(new CommandLog(seed, [.. plain.Commands]).Save(), new CommandLog(seed, [.. picked.Commands]).Save());
             Assert.Equal(HeroReplayTests.Canon(plain.Events), HeroReplayTests.Canon(picked.Events));
             var hero = picked.Final.FindUnit(H)!;
-            var bare = hero with { Class = hero.Class! with { Talents = [], Subclass = null } };
+            var bare = hero with { Class = hero.Class! with { Talents = [] } };
             Assert.Equal(Snapshot.Save(plain.Final), Snapshot.Save(picked.Final with { Units = picked.Final.Units.SetItem(picked.Final.Units.IndexOf(hero), bare) }));
             cashed += picked.Events.OfType<MomentumCashedIn>().Count();
         }

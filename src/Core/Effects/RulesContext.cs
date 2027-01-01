@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Globalization;
 using System.Linq;
@@ -801,16 +802,26 @@ public sealed class RulesContext
     public bool HasFeatureKind(Unit unit, string kind)
     {
         ArgumentNullException.ThrowIfNull(unit);
+        return FeaturesOf(unit).Any(f => f.EffectKinds.Contains(kind, StringComparer.Ordinal))
+            || (unit.Class is { } held && FindClass(held.Id) is not null
+                && Classes.Picks(this, unit).Talents.Any(t => t.EffectKinds.Contains(kind, StringComparer.Ordinal)));
+    }
+
+    /// <summary>
+    /// The features <paramref name="unit"/> has by its level (M1-21e): its class's in record order, then its subclass's. None for a
+    /// unit without a class and for a class that has no record; otherwise it throws as <see cref="Classes.Picks"/> does for a pick
+    /// the class does not offer.
+    /// </summary>
+    internal IEnumerable<ClassFeature> FeaturesOf(Unit unit)
+    {
+        ArgumentNullException.ThrowIfNull(unit);
         if (unit.Class is not { } held || FindClass(held.Id) is not { } record)
         {
-            return false;
+            return [];
         }
 
         int level = unit.Stats.Level;
-        var picks = Classes.Picks(this, unit);
-        return record.Features.Where(f => f.Level <= level).Concat(picks.FeaturesBy(level))
-                .Any(f => f.EffectKinds.Contains(kind, StringComparer.Ordinal))
-            || picks.Talents.Any(t => t.EffectKinds.Contains(kind, StringComparer.Ordinal));
+        return record.Features.Where(f => f.Level <= level).Concat(Classes.Picks(this, unit).FeaturesBy(level));
     }
 
     /// <summary>The stance record <paramref name="id"/> of <c>classes/stances.json</c> (VG 7.4), or null if there is none.</summary>

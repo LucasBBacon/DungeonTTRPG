@@ -60,7 +60,8 @@ public sealed record SetReactionPolicyCommand(UnitId Unit, string AbilityId, Abi
 /// <summary>
 /// Sets <see cref="Unit"/>'s off-turn <c>onHit</c> policy to <see cref="Policy"/> (M1-16d-2 owner answer 13; lead's calls 16
 /// and 17): whether a charge ability is spent automatically when the unit's opportunity attack or Receive hits
-/// (<see cref="Unit.OffTurnOnHit"/>). It replaces any earlier setting, takes no tick and no budget, raises no event, and
+/// (<see cref="Unit.OffTurnOnHit"/>). Practised Hand's free Empower line on a Receive does not follow it (M1-21e; VG 7.12).
+/// It replaces any earlier setting, takes no tick and no budget, raises no event, and
 /// works in or out of combat and on any unit's turn; it lasts for the run. Refused for an unknown unit
 /// (<see cref="CommandError.UnknownUnit"/>) and for any policy but <see cref="AbilityModel.OnHitPolicy.Never"/> on a non-party unit
 /// (<see cref="CommandError.OnHitPolicyIsPartyOnly"/>; M1-23 lifts it). An undefined <see cref="Policy"/> is a programming

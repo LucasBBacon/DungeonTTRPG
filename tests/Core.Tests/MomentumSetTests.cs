@@ -208,15 +208,19 @@ public class MomentumSetTests
     [Fact]
     public void It_is_given_only_in_a_fight_of_a_run_that_goes_on()
     {
-        static (GameState Next, int Events) Set(GameState s)
+        static (GameState Next, int Events) Set(GameState s, ChargePayer? payer = ChargePayer.Paid)
         {
             var events = ImmutableArray.CreateBuilder<GameEvent>();
-            return (MomentumRules.Set(R, s, H, F, R.Ability(Press), events), events.Count);
+            return (MomentumRules.Set(R, s, H, F, R.Ability(Press), payer, events), events.Count);
         }
 
         var fight = Scene(1, Vanguard(Press));
         var (given, told) = Set(fight);
         Assert.Equal((OnFoe, 1), (Held(given), told));
+
+        // Nor does one that something else paid for (VG 6.7: "never a free effect"), or a hit that names no payer.
+        Assert.Equal((fight, 0), Set(fight, ChargePayer.Momentum));
+        Assert.Equal((fight, 0), Set(fight, null));
         foreach (var s in new[] { fight with { Combat = null }, fight with { Ended = new RunEnd(RunEndCause.Victory, null) } })
         {
             var (next, none) = Set(s);

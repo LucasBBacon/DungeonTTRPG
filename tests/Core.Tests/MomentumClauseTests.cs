@@ -13,8 +13,8 @@ namespace Dungeon.Core.Tests;
 /// M1-20f Task 5: the clauses of VG 6.7 and of its rule box, one test each, played with commands by the Vanguard its class makes,
 /// or by one that holds Press alone where the scene needs a single question.
 /// Clauses that M1 has no content for are not here: Ram, the signature option, Sure Form's miss, a line that is not payable, a
-/// target or a holder that is Downed, and a target that flees come with M2; Practised Hand comes with M1-21. That an
-/// incapacitated holder loses it is <see cref="MomentumEndTests.It_ends_when_its_holder_is_incapacitated"/>, since nothing on
+/// target or a holder that is Downed, and a target that flees come with M2; Practised Hand's, since M1-21e, are in
+/// <see cref="PractisedHandTests"/>. That an incapacitated holder loses it is <see cref="MomentumEndTests.It_ends_when_its_holder_is_incapacitated"/>, since nothing on
 /// floor 1 stuns the hero.
 /// </summary>
 public class MomentumClauseTests

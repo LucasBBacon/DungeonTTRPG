@@ -40,6 +40,7 @@ public class OnHitTalentFrameTests
     [Theory]
     [InlineData(false, ChargePayer.Paid)]
     [InlineData(false, ChargePayer.Momentum)]
+    [InlineData(false, ChargePayer.PractisedHand)]
     [InlineData(true, ChargePayer.Paid)]
     public void The_question_loads_as_it_was_saved(bool opener, ChargePayer payer)
     {
@@ -144,11 +145,17 @@ public class OnHitTalentFrameTests
         Assert.Contains("Unknown payer 99", Assert.Throws<ArgumentException>(() => StateDigest.Of(bad)).Message, StringComparison.Ordinal);
     }
 
-    /// <summary>A user that paid with Momentum may not hold one; one that paid the pool may, against any unit (VG 6.7).</summary>
-    [Fact]
-    public void A_Momentum_that_did_not_pay_may_be_held()
+    /// <summary>
+    /// A user that paid with Momentum may not hold one; one that paid the pool, or with Practised Hand, may, against any unit
+    /// (VG 6.7, 6.4 rule 3).
+    /// </summary>
+    [Theory]
+    [InlineData(ChargePayer.Paid)]
+    [InlineData(ChargePayer.PractisedHand)]
+    public void A_Momentum_that_did_not_pay_may_be_held(ChargePayer payer)
     {
-        string json = Snapshot.Save(MomentumKit.Holding(Asked(), new Momentum(F, 2)));
+        var s = MomentumKit.Holding(Asked(), new Momentum(F, 2));
+        string json = Snapshot.Save(s with { Resolution = s.Resolution! with { Payer = payer } });
         Assert.Equal(json, Snapshot.Save(Snapshot.Load(json)));
     }
 }
