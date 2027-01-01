@@ -6559,6 +6559,123 @@ reviews, are closed in one fix wave and the lead's documents commit.
 
 Next step after merge: M1-22 (monsters and the Kennel roster).
 
+### M1-22a notes for owners
+
+M1-22a ([plan](../superpowers/plans/2027-01-01-m1-22a-monster-records.md)). PR: [#156](https://github.com/LucasBBacon/DungeonTTRPG/pull/156). It is the first of six PRs for M1-22.
+
+**What was built.** The four monsters of the Kennel Wood (the Kennel Mastiff, the Huntsman, the Poacher and the Whelp) are content
+records, with their five attacks, their names and the table that their numbers come from. The rules can say what each is at every
+level it may have, and what it costs of a room's budget. **Nothing changes on screen or in play:** no foe is made from a record
+before M1-22d, and none is placed on a floor before M1-31. No box of M1-22 is ticked.
+
+Rules 48, save version 33. Rules 48 marks that the rules load more content. **Saves and command logs of rules 47 still load,** since
+only the save version is compared and it did not move; nothing in them changed.
+
+| Monster | Level | HP | One hit | Guile |
+|---|---|---|---|---|
+| Kennel Mastiff | 0, **1**, 2 | 10, 14, 17 | claw: d4+2, d4+3, d6+3, and Bleeding 1 | 10 |
+| Huntsman | **1**, 2 | 12, 15 | maul: d4+2, d6+2 | 12 |
+| Poacher | 0, 1, **2** | 6, 8, 11 | sling or knife: d4+1, d4+2, d4+3 | 13 |
+| Whelp | 0, **1**, 2 | 1 | bite: d4 | 10 |
+
+The bold level is the one the record is written for. Bleeding 1 is 1 damage at the start of each of the target's turns, for 3 turns.
+
+**Told to the owner, decided by the lead under the owner's standing delegation.** The points below, the plan calls and the
+carries are the lead's decisions. The owner has not ruled on them, and each can still be changed.
+1. **The lair costs 13 points where its room is level 1,** not 14 to 16: a level 0 Mastiff and two Whelps. The open decisions record
+   left this pick to the owner at M1-22 (section 7 item 5). Nothing dearer is legal there, and the lair gives the same 140
+   experience. The other ways are to loosen the 60% guard, or to use only the floor order whose lair is at room level 2. M1-31's box
+   says it now.
+2. **A line agreed on 2026-12-09 is changed: a monster's die follows its level.** Enemies design 7.3 said that the die stays when a
+   monster's level is shifted. With its own d4 a level 2 Mastiff would deal 5.5 a hit, under the allowed floor of 5.61; with that
+   level's d6 it deals 6.5. To keep the old line, the Mastiff would stop at level 1, and the lair at room level 2 would cost 13
+   points too.
+3. **The claw's Bleeding is 1 a turn.** At 2, the lair at room level 1 would take a level 1 hero of 18 HP and AC 11 from full to
+   0 HP in the first round in 0.535% of fights, over the limit of 0.5% (the lead's figure; M1-22b builds the check).
+4. **M1-22 is six PRs:** the records (this one), the guards, the kit checks, the hounds in play, the armed foes in play, and the foe
+   that Bar the Way stops. The [split record](../superpowers/specs/2027-01-01-m1-22-split-design.md) gives each line of the step
+   its PR or its later step.
+5. **Cooldowns, and with them the Mastiff's Charge, move to M1-23.** No monster of M1-22 has a limited ability. The Mastiff is plainer
+   until then.
+6. **The Poacher's Flushing Shot moves to M2-10,** where the enemies design puts it.
+7. **A brute's main ability is Constitution.** So the Mastiff's attack bonus is 1 lower than the Huntsman's.
+8. **The Poacher's knife rolls Strength,** which is 0, so it is weak in melee.
+9. **Three attack names are new:** Hunting Maul, Hunting Sling and Hunting Knife. Bite and Claw were on the name list.
+10. **A shifted monster's flat damage follows the table's damage per hit.** Enemies design 7.3 did not say which column. The flat of
+    the column's example would put the level 0 Mastiff at 3.5 a hit, under its floor of 3.57.
+11. **Values that no design fixes are the lead's:** the trained saves (Will for the Huntsman, Reflex for the others), the skills, the
+    Whelp's small size and its natural armour of -1, the Poacher written at level 2 with Wisdom second, and the Huntsman's Dexterity
+    as its secondary ability. Armour design 12.3 has that slot as `other`; the AC is the same 16.
+12. **Most Poachers will look "weaker than usual".** The record is written at level 2, and the only Poacher that M1 places is level 0,
+    so it shows that tint from M1-25, as the patrol's Mastiff does. Written at level 1 it would lose its level 2.
+13. **The Mastiff is over the power ceiling of enemies design 6.5** once its Bleeding is counted: 1333 at level 0 and 1256 at level 1,
+    against 1200. M1-22b gives it one named exception.
+
+Plan calls, in short (the plan gives the reasons):
+1. The code is in `src/Core/Monsters`, namespace `Dungeon.Core.MonsterModel`.
+2. The tuning holds only what this PR reads. M1-22b adds the AC, attack and difficulty columns, the bands, the role shapes, the
+   guards and the reference hero; M1-22c what its checks read.
+3. A minion's guile and its third of the cost are rules in code.
+4. `Monsters.At` takes the rules, since a die needs the weapon and the weapon tuning.
+5. A field of a later step is refused with that step's name; `uses`, `cooldown` and `readyAt` are an ability's fields, and unknown here.
+6. A record does not list what every monster may do (Dash, Disengage, Dodge, Search, the opportunity attack).
+7. A natural attack declares the ability it rolls, as a weapon's does.
+8. Issue gear has no properties.
+9. The loader checks that each level of the shift can exist. Whether its numbers are in their bands is M1-22b's.
+10. Speed, size, skills, armour, behaviour, morale, themes and family are on the records before something reads them (M1-22b to
+    M1-22d, M1-23, M1-31, M2-10), since they are fields of the enemies design's record (ENM 5.1, M1) and the loader checks them.
+    Their values are the designs' where one gives a value (ENM 17.1, RS 8.4, AR 12.3, open decisions ruling 3), else the lead's
+    (point 11 above).
+11. Themes and families are closed lists until M2-11.
+12. The fixture attack `natural.bite` of the tests is now `natural.test_bite`, since the content has that id.
+13. The loaders bound HP, flat damage and the tuning's numbers far above the design's, so that no record can overflow a shift.
+14. The loader takes a speed of 3 to 8. The speed 0 that ENM 5.1 allows an `immobile` monster is left to M2-10, with the traits: no M1
+    record needs it.
+
+Behaviour changes: none in play. New refusals at load: what `content/README.md` lists for the two new files, and
+`content.CL122.ClassGatedContent` fails a monster that has an ability of a class. The fix wave after the final review added one, a
+two-handed spare weapon beside an off-hand item, and bounds a natural attack's reach by the `reachMax` that `items/weapons.json`
+holds. `Monsters.At` and `MonsterCost.Of` also refuse, by name, a record, a level or a tuning that no loader has checked.
+
+Test numbers that moved: Core.Tests 10,502 → 10,801 (by task: 10,540, 10,556, 10,611, 10,673, 10,703, 10,742, 10,758, 10,760, 10,760,
+10,800 after the fix wave, and 10,801 after its re-review);
+Analyzers.Tests 308, unchanged. New files: `MonsterTuningTests`, `MonsterAbilityTests`, `MonsterRecordTests`,
+`MonsterReferenceTests`, `MonsterShiftTests`, `MonsterCostTests`. All three content hashes moved; the generation version stays 1,
+as nothing is generated from the records yet. The name list has 2,900 entries (2,897 before), 344 retired.
+
+| Id | Built in M1-22a | Left |
+|---|---|---|
+| ENM 5 | the record; abilities, HP, guile, die and flat damage at each level | the bands, the spread and the save lever: M1-22b; the derived numbers on a unit: M1-22d |
+| ENM 6.4, 6.5 | | the guards, power (6.5 in part: conditions are priced in M1-23): M1-22b |
+| ENM 7.1 | minion and standard: HP, die, guile, cost | the kit caps: M1-22c; the shared slot: M1-22d; boss: M1-24; elite: M2-10 |
+| ENM 7.3 | the shift and its tint's two texts | the AC check: M1-22c; the tint on screen: M1-25 |
+| ENM 9 | at-wills and a reaction | the caps: M1-22c; cooldowns: M1-23 |
+| ENM 10.1 | the cost of a unit | the budget and the fill: M1-31 |
+| ENM 15 | the loadout of an armed monster | its use: M1-22e; a carried notable: M1-33; `improvised`: with Disarmed (Later) |
+| ENM 17.1, RS 8.4 | the four records | Charge: M1-23; Flushing Shot: M2-10 |
+| AR 12 | natural armour, the Dexterity slot and the loadouts of AR 12.3 as data (the Huntsman's slot is `secondary`, not `other`) | the AC in play: M1-22d; its envelope: M1-22c |
+
+Carries, each also in its step: M1-22b to M1-22f (in M1-22 and the split record: the spread check to M1-22b, the loaded `reachMax` for a natural reach in play to M1-22d, and that no
+naming check reads an ability's name to M1-22c, which decides or leaves it to M1-25); M1-23 (cooldowns, `limited` with the ability that
+a shift of -2 drops, `bonus`, Charge with a box, the readers of `behaviour`); M1-24 (the boss rank, behaviour and morale,
+`signature`, a boss's guile, HP and cost, the claw's Bleeding); M1-27 (the theme's id); M1-31 (the frozen cost; the 13-point lair, in
+its box; the readers of `themes` and `family`; **the generation hash, which does not cover the items, the weapon tuning and the
+abilities that a monster's dice and effects come from**); M1-33 (`notableSlot`, `loadout.carried`); M2-10 (the other roles,
+behaviours and `steady`, elites, traits, senses, the speed 0 of an immobile monster, the shield bash, the reader of `morale`, the
+Houndmaster's knife, Flushing Shot with a box); M2-11 (theme records); M2-17 (`allowedAwareness`); Later, with Disarmed (`improvised`) and the rust rule
+(`armour.metal`).
+
+Final review: four reviewers (the loaders, the numbers, the content and its tests, the documents) found nothing blocking in the
+code and one wrong sentence in these notes, which said that saves of rules 47 are refused; they load, and the sentence is
+corrected. Their probes with hand-made records found every refusal but two in place (a two-handed spare beside a shield, and a
+reach above a lowered `reachMax`), and each recomputed number equal to the tests'. With the minors of the eight task reviews,
+one fix wave closed the rest: those two are refused now, `Monsters.At` and `MonsterCost.Of` refuse by name what no loader has
+checked, and 40 tests pin edges that a changed line could have passed. Left as they are, by the lead's ruling: the order in
+which a repeated attack is refused, null read in two ways in one record, and the field name `Ability` on an attack's numbers. A
+second review confirmed the fixes; its small points (one more test, some wording, line breaks) are closed too.
+
+Next step after merge: M1-22b (the guards).
+
 ### AR 17.1 on the M1 data
 
 M1-17a lead's call 18 applies M1-13a plan call 14 (owner ruling 3 of 2026-12-03) to the armour design, as M1-16a plan
@@ -6711,4 +6828,4 @@ M3-END. See [m3-between-runs.md](m3-between-runs.md).
 Maladies · M4-04 Content breadth · M4-END. See
 [m4-breadth.md](m4-breadth.md).
 
-**Next step to start:** M1-22, [monsters and the Kennel roster](m1-vertical-slice.md#m1-22-monsters-and-the-kennel-roster), once M1-21f is merged. M1-21 is complete with it.
+**Next step to start:** M1-22b, the guards of [monsters and the Kennel roster](m1-vertical-slice.md#m1-22-monsters-and-the-kennel-roster), once M1-22a is merged.

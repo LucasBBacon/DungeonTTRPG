@@ -115,8 +115,8 @@ internal static class WeaponFixtures
     /// <summary>As <see cref="MonsterStrike"/>, declaring Dexterity.</summary>
     public static readonly AbilityDefinition MonsterShot = MonsterAttack("test.monster.shot", Ability.Dexterity);
 
-    /// <summary>A natural attack record (ruling 1): <c>natural.bite</c>, no declared ability, so Strength.</summary>
-    public static readonly AbilityDefinition NaturalBite = MonsterAttack("natural.bite", null);
+    /// <summary>A natural attack record (ruling 1): <c>natural.test_bite</c>, no declared ability, so Strength.</summary>
+    public static readonly AbilityDefinition NaturalBite = MonsterAttack("natural.test_bite", null);
 
     /// <summary>A natural attack record declaring Dexterity (owner answer 4: it still never takes Exploit).</summary>
     public static readonly AbilityDefinition NaturalDexBite = MonsterAttack("natural.test_dex_bite", Ability.Dexterity);

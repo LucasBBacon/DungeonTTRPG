@@ -9,6 +9,7 @@ using Dungeon.Core.Combat;
 using Dungeon.Core.Conditions;
 using Dungeon.Core.Content;
 using Dungeon.Core.Items;
+using Dungeon.Core.MonsterModel;
 using static Dungeon.Core.Content.ContentJson;
 
 namespace Dungeon.Core.Effects;
@@ -59,6 +60,7 @@ public sealed class RulesContext
 
     // Ordinal by kit id; FindKitOf looks them up by class.
     private readonly ImmutableArray<KitDefinition> _kits;
+    private readonly ImmutableArray<MonsterDefinition> _monsters;
 
     // The ids any condition's implies names, ordinal, each once (M1-13a plan call 5: implied-only records).
     private readonly ImmutableArray<string> _implied;
@@ -102,7 +104,9 @@ public sealed class RulesContext
         ImmutableArray<StanceDefinition> stances,
         ImmutableArray<SubclassDefinition> subclasses,
         ImmutableArray<TalentDefinition> talents,
-        ImmutableArray<KitDefinition> kits)
+        ImmutableArray<KitDefinition> kits,
+        ImmutableArray<MonsterDefinition> monsters,
+        MonsterTuning? monsterTuning)
     {
         _conditions = conditions;
         _definitions = SortedDefinitions(definitions, conditions);
@@ -132,6 +136,8 @@ public sealed class RulesContext
         _subclasses = subclasses;
         _talents = talents;
         _kits = kits;
+        _monsters = monsters;
+        MonsterTuning = monsterTuning;
         _implied = ImpliedIds(conditions);
         _seams = new Seams(ImmutableArray<GridPos>.Empty, ImmutableArray<UnitId>.Empty, 1, 1, weapons, ImmutableArray<MonsterAttackProfile>.Empty,
             ImmutableArray<UnitArmourTraining>.Empty, ImmutableArray<MonsterArmour>.Empty);
@@ -168,6 +174,8 @@ public sealed class RulesContext
         _subclasses = other._subclasses;
         _talents = other._talents;
         _kits = other._kits;
+        _monsters = other._monsters;
+        MonsterTuning = other.MonsterTuning;
         _implied = other._implied;
         _seams = seams;
     }
@@ -200,7 +208,9 @@ public sealed class RulesContext
         ImmutableArray<StanceDefinition>.Empty,
         ImmutableArray<SubclassDefinition>.Empty,
         ImmutableArray<TalentDefinition>.Empty,
-        ImmutableArray<KitDefinition>.Empty);
+        ImmutableArray<KitDefinition>.Empty,
+        ImmutableArray<MonsterDefinition>.Empty,
+        monsterTuning: null);
 
     /// <summary>
     /// The content files <see cref="Create"/> builds the rules from, in ordinal order: the read set of a static check that builds
@@ -227,6 +237,8 @@ public sealed class RulesContext
             PropertiesKind.File,
             VerbsKind.File,
             WeaponsKind.File,
+            MonstersKind.File,
+            MonsterTuningKind.File,
         ];
 
     /// <summary>
@@ -308,7 +320,9 @@ public sealed class RulesContext
             content.All<StanceDefinition>(),
             content.All<SubclassDefinition>(),
             content.All<TalentDefinition>(),
-            content.All<KitDefinition>());
+            content.All<KitDefinition>(),
+            content.All<MonsterDefinition>(),
+            content.Find<MonsterTuning>(MonsterTuning.RecordId));
         context.CheckFixtureProperties(items ?? ImmutableArray<ItemDefinition>.Empty);
         context.Validate(content);
         return context;
@@ -738,6 +752,14 @@ public sealed class RulesContext
 
     /// <summary>The weapon tuning: the loaded <c>items/weapons.json</c>, else <see cref="WeaponsTuning.Default"/> (W 20.2).</summary>
     public WeaponsTuning Weapons => _seams.Weapons;
+
+    /// <summary>
+    /// The monster tuning: the loaded <c>monsters/tuning.json</c> (ENM 6.2, 10.1, 13.3), or null without the file.
+    /// </summary>
+    public MonsterTuning? MonsterTuning { get; }
+
+    /// <summary>The monster record <paramref name="id"/> of <c>monsters/monsters.json</c> (ENM 5.1), or null if there is none.</summary>
+    public MonsterDefinition? FindMonster(string id) => Find(_monsters, id, m => m.Id);
 
     /// <summary>The item record <paramref name="id"/> (content or fixture), or null if there is none.</summary>
     public ItemDefinition? FindItem(string id) => Find(_items, id, i => i.Id);

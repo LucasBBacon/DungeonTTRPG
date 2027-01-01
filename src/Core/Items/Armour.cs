@@ -45,7 +45,8 @@ public sealed record UnitArmourTraining(UnitId Unit, ArmourTraining Armour, bool
 /// sub-record), or <paramref name="NaturalOffset"/> is natural armour (medium value plus the offset, from
 /// <see cref="Armour.NaturalOffsetMin"/> to <see cref="Armour.NaturalOffsetMax"/>), at most one of the two;
 /// <paramref name="Shield"/> is a held shield (an item with a <see cref="ItemDefinition.Shield"/> sub-record). An entry
-/// decides alone: the unit's inventory is not read. No <c>metal</c> until M1-22, which replaces the seam with data.
+/// decides alone: the unit's inventory is not read. M1-22d replaces the seam with the monster records. <c>metal</c> arrives
+/// with the rust rule (AR 9.4), a later step.
 /// </summary>
 public sealed record MonsterArmour(UnitId Unit, ItemDefinition? Worn, int? NaturalOffset, ItemDefinition? Shield);
 

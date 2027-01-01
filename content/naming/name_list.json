@@ -6968,6 +6968,36 @@
       "note": "(agreed 2026-12-09, open questions ruling 2)"
     },
     {
+      "id": "weapons:174",
+      "doc": "weapons",
+      "name": "Hunting Maul",
+      "category": "ability",
+      "status": "approved-final",
+      "outcome": "final as written",
+      "outcomeKind": "final",
+      "note": "(added 2027-01-01 by the lead under delegation; M1-22a)"
+    },
+    {
+      "id": "weapons:175",
+      "doc": "weapons",
+      "name": "Hunting Sling",
+      "category": "ability",
+      "status": "approved-final",
+      "outcome": "final as written",
+      "outcomeKind": "final",
+      "note": "(added 2027-01-01 by the lead under delegation; M1-22a)"
+    },
+    {
+      "id": "weapons:176",
+      "doc": "weapons",
+      "name": "Hunting Knife",
+      "category": "ability",
+      "status": "approved-final",
+      "outcome": "final as written",
+      "outcomeKind": "final",
+      "note": "(added 2027-01-01 by the lead under delegation; M1-22a)"
+    },
+    {
       "id": "consumables:0",
       "doc": "consumables",
       "name": "Reprieve Phial",

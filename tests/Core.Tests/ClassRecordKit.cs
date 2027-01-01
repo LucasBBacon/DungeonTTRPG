@@ -6,6 +6,12 @@ namespace Dungeon.Core.Tests;
 /// <summary>Edits of the repository's <c>content/classes/</c> files for the class record tests (M1-19a).</summary>
 internal static class ClassRecordKit
 {
+    /// <summary>
+    /// The path of the first ability record that <see cref="Append"/> adds: one past the last of <c>abilities/abilities.json</c>.
+    /// A step that adds an ability changes it here alone.
+    /// </summary>
+    public const string AppendedAbility = "$.abilities[29]";
+
     /// <summary>An edit of <paramref name="file"/> replacing the one occurrence of <paramref name="from"/>.</summary>
     public static (string File, Func<string, string> Edit) Swap(string file, string from, string to) =>
         (file, text =>

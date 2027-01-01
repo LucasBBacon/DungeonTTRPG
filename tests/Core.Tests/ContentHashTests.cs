@@ -73,10 +73,11 @@ public class ContentHashTests
     }
 
     [Fact]
-    public void Exactly_the_stream_registry_is_read_by_generation()
+    public void Exactly_these_files_are_read_by_generation()
     {
-        // Plan call 9: genContentHash covers registry/streams.json and nothing else.
-        Assert.Equal(["registry/streams.json"], ContentKinds.All.Where(k => k.ReadByGeneration).Select(k => k.FileName));
+        // Plan call 9 of M1-05: genContentHash covers what generation reads: the stream registry and, since M1-22a, the monster
+        // records and their tuning (OD-26), which no generation stage reads before M1-31.
+        Assert.Equal(["monsters/monsters.json", "monsters/tuning.json", "registry/streams.json"], ContentKinds.All.Where(k => k.ReadByGeneration).Select(k => k.FileName));
 
         // So a rules edit anywhere else leaves genContentHash unchanged...
         Assert.Equal(ContentHashing.Compute(Fixture()).GenContent, ContentHashing.Compute(Fixture(owner: "RS")).GenContent);
@@ -85,6 +86,23 @@ public class ContentHashTests
         Assert.NotEqual(
             ContentHashing.Compute(ContentLoader.Load([Streams("MAIN")])).GenContent,
             ContentHashing.Compute(ContentLoader.Load([Streams("RS")])).GenContent);
+    }
+
+    /// <summary>OD-26, M1-22a: what a monster is and costs is part of <c>genContentHash</c>; its name is not.</summary>
+    [Fact]
+    public void Editing_a_monster_or_its_tuning_changes_the_generation_hash()
+    {
+        var files = ReadRepositoryContent();
+        var before = ContentHashing.Compute(ContentLoader.Load(files));
+
+        Assert.NotEqual(before.GenContent, Edited("monsters/monsters.json", "\"hp\": 14", "\"hp\": 15").GenContent);
+        Assert.NotEqual(before.GenContent, Edited("monsters/tuning.json", "[4, 5, 7,", "[3, 5, 7,").GenContent);
+        var renamed = Edited("strings/en.json", "\"Kennel Mastiff\"", "\"Kennel Dog\"");
+        Assert.Equal((before.Manifest, before.GenContent), (renamed.Manifest, renamed.GenContent));
+        Assert.NotEqual(before.Display, renamed.Display);
+
+        ContentHashSet Edited(string file, string from, string to) => ContentHashing.Compute(ContentLoader.Load(
+            files.Select(f => f.Name == file ? f with { Text = ReplaceFirst(f.Text, from, to) } : f).ToArray()));
     }
 
     // --- Drift guard ---
