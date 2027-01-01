@@ -87,6 +87,9 @@ the content that the rules load changes.
   (save 34), so a death inside it starts no new turn id.
 - **22d, the lookups.** Attacks, AC, strain, pools and the preview move
   from the test seams to the records together.
+  `MonsterAttackProfile` bounds a natural reach by the compiled default
+  of `reachMax`, while the loader (22a) uses the loaded one: when 22d
+  replaces the seam, it reads the loaded tuning too.
 - **22e, Pry.** `EmpowerReplayTests` looks for seeds with Pry's line, so
   its fixtures may move.
 - **22f, Kiter's Step.** A foe's keeps the record's policy, `always`. The

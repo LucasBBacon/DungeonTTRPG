@@ -6665,6 +6665,14 @@ behaviours and `steady`, elites, traits, senses, the speed 0 of an immobile mons
 Houndmaster's knife, Flushing Shot with a box); M2-11 (theme records); M2-17 (`allowedAwareness`); Later, with Disarmed (`improvised`) and the rust rule
 (`armour.metal`).
 
+Final review: four reviewers (the loaders, the numbers, the content and its tests, the documents) found nothing blocking in the
+code and one wrong sentence in these notes, which said that saves of rules 47 are refused; they load, and the sentence is
+corrected. Their probes with hand-made records found every refusal in place, and each recomputed number equal to the tests'.
+With the minors of the nine task reviews, one fix wave closed the rest: a two-handed spare beside a shield is refused, a natural
+reach is held to the loaded `reachMax`, `Monsters.At` and `MonsterCost.Of` refuse by name what no loader has checked, and 40
+tests pin edges that a changed line could have passed. Left as they are, by the lead's ruling: the order in which a repeated
+attack is refused, null read in two ways in one record, and the field name `Ability` on an attack's numbers.
+
 Next step after merge: M1-22b (the guards).
 
 ### AR 17.1 on the M1 data
