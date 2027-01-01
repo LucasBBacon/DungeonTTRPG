@@ -6561,7 +6561,7 @@ Next step after merge: M1-22 (monsters and the Kennel roster).
 
 ### M1-22a notes for owners
 
-M1-22a ([plan](../superpowers/plans/2027-01-01-m1-22a-monster-records.md)). PR: LEAD. It is the first of six PRs for M1-22.
+M1-22a ([plan](../superpowers/plans/2027-01-01-m1-22a-monster-records.md)). PR: [#156](https://github.com/LucasBBacon/DungeonTTRPG/pull/156). It is the first of six PRs for M1-22.
 
 **What was built.** The four monsters of the Kennel Wood (the Kennel Mastiff, the Huntsman, the Poacher and the Whelp) are content
 records, with their five attacks, their names and the table that their numbers come from. The rules can say what each is at every
