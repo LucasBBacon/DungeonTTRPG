@@ -55,6 +55,9 @@ public static class Snapshot
 {
     /// <summary>
     /// The only version this build reads and writes, shared with <see cref="CommandLog"/>.
+    /// Version 33 (M1-21f): units carry <c>share</c>, null or <c>{nominal, expectedTenths}</c>; the run carries
+    /// <c>experience</c>, <c>banked</c>, an array of <c>{member, nominal, expectedTenths}</c>, and
+    /// <c>antechamberCatchUpApplied</c>.
     /// Version 32 (M1-21e): an <c>OnHit</c> decision's <c>options</c> may list 3, a take with Practised Hand, and a weapon
     /// frame's <c>payer</c> may be <c>PractisedHand</c>; no field is new.
     /// Version 31 (M1-21c): weapon frames carry <c>taken</c> and <c>payer</c>, both null but for the pending kind
@@ -106,7 +109,7 @@ public static class Snapshot
     /// version 3 (M1-06) added the reproducibility-key header and the run configuration and unlock
     /// snapshots; version 2 (M1-02) stored the run seed and stream counters; version 1 held PCG32 states.
     /// </summary>
-    public const int CurrentVersion = 32;
+    public const int CurrentVersion = 33;
 
     /// <summary>
     /// Writes <paramref name="s"/>. Only the run seed and the stream counters are stored, so a state whose
@@ -173,6 +176,7 @@ public static class Snapshot
                 Class = u.Class is null ? null : UnitClassDto.From(u.Class),
                 EmpowerMarks = u.EmpowerMarks.Select(m => new EmpowerMarkDto { Verb = m.Verb, Target = m.Target.Value, TurnId = m.TurnId }).ToArray(),
                 Momentum = u.Momentum is null ? null : new MomentumDto { Target = u.Momentum.Target.Value, TurnEndsLeft = u.Momentum.TurnEndsLeft },
+                Share = u.Share is null ? null : new ShareDto { Nominal = u.Share.Nominal, ExpectedTenths = u.Share.ExpectedTenths },
             }).ToArray(),
             Rng = new RngStreamsDto
             {
@@ -229,6 +233,9 @@ public static class Snapshot
             TurnId = s.TurnId,
             Supply = s.Supply,
             Rested = s.Rested is { } r ? new RestMarkDto { Tick = r.Tick, FightCount = r.FightCount } : null,
+            Experience = s.Experience,
+            Banked = s.Banked.Select(b => new BankedShareDto { Member = b.Member.Value, Nominal = b.Nominal, ExpectedTenths = b.ExpectedTenths }).ToArray(),
+            AntechamberCatchUpApplied = s.AntechamberCatchUpApplied,
         });
     }
 
@@ -245,14 +252,16 @@ public static class Snapshot
     /// The hero, each unit's budget, spent counts, opener charge, abilities, reaction settings and class (M1-19b: the class
     /// and stance ids are content ids, the stances in ordinal order without repeats, on a party unit of level 1 to
     /// <c>ClassLevels.Built</c>; M1-21b: the talents likewise, from level 2, and the subclass id, from level 3; not whether
-    /// they name records or the class offers them) are checked by <see cref="GameState.Create"/>, and the
+    /// they name records or the class offers them) and experience share (M1-21f: only an enemy's, within a share's bounds)
+    /// are checked by <see cref="GameState.Create"/>, and the
     /// combat state (the before-round-1 marker included), the opener marks, the run end and <c>nextEventSeq</c> by the
     /// same rules the core holds them to (M1-10 task 1; M1-11 task 1). A pending decision is checked by its kind: a shrine
     /// boon against the shrine it stands on, a reaction decision with its suspended use (M1-11 plan call 12) or suspended
     /// step (M1-14b plan call 7), whose structure only is checked here, its held events (M1-12a plan call 12) included; the
     /// rules-dependent part waits for the answer. The items, the next item id and the coin are checked for structure by
     /// <c>GameState.CheckItems</c> (M1-15a plan call 2); an item location's kind and its fields are checked as they are
-    /// read.
+    /// read. The experience, the banked shares and the Forecourt's flag (M1-21f) are checked by
+    /// <c>GameState.CheckExperience</c>.
     /// </summary>
     public static GameState Load(string json) => PersistenceJson.Read<StateDto, GameState>(json, FromDto);
 
@@ -294,7 +303,8 @@ public static class Snapshot
                 PersistenceJson.ParseEnum<OnHitPolicy>(u.OffTurnOnHit, "unit offTurnOnHit"),
                 u.Class?.ToClass(),
                 [.. PersistenceJson.Need(u.EmpowerMarks, "unit empowerMarks").Select(m => PersistenceJson.Need(m, "unit empowerMarks entry").ToMark())],
-                u.Momentum?.ToMomentum());
+                u.Momentum?.ToMomentum(),
+                u.Share?.ToShare());
             NeedBoonIds(unit.Boons, $"unit {unit.Id.Value} boons");
             units.Add(unit);
         }
@@ -426,6 +436,10 @@ public static class Snapshot
         long turnId = PersistenceJson.Need(dto.TurnId, "turnId");
         int supply = PersistenceJson.Need(dto.Supply, "supply");
         var rested = dto.Rested?.ToMark();
+        int experience = PersistenceJson.Need(dto.Experience, "experience");
+        ImmutableArray<BankedShare> banked =
+            [.. PersistenceJson.Need(dto.Banked, "banked").Select(b => PersistenceJson.Need(b, "banked entry").ToBanked())];
+        bool toppedUp = PersistenceJson.Need(dto.AntechamberCatchUpApplied, "antechamberCatchUpApplied");
 
         // The same rules the core holds these fields to; a breach surfaces as a format error.
         GameState.CheckRunState(state.Units, state.Hero, combat, ended, nextEventSeq, pending, resolution, moving, items);
@@ -435,6 +449,7 @@ public static class Snapshot
         GameState.CheckTurnIds(turnId, state.Units, combat);
         GameState.CheckSupply(supply);
         GameState.CheckRested(rested, tick, fightCount);
+        GameState.CheckExperience(state.Units, combat, ended, pending, experience, banked, toppedUp);
 
         return state with
         {
@@ -459,6 +474,9 @@ public static class Snapshot
             TurnId = turnId,
             Supply = supply,
             Rested = rested,
+            Experience = experience,
+            Banked = banked,
+            AntechamberCatchUpApplied = toppedUp,
         };
     }
 
@@ -615,6 +633,11 @@ public static class Snapshot
         // Required: Save always writes it (as null before the first completed rest; M1-18c, version 24).
         [JsonPropertyName("rested"), JsonPropertyOrder(32), JsonRequired] public RestMarkDto? Rested { get; set; }
 
+        // The hero's experience, the shares not yet paid, by unit, and whether the Forecourt Top-up has run (M1-21f, version 33).
+        [JsonPropertyName("experience"), JsonPropertyOrder(33), JsonRequired] public int? Experience { get; set; }
+        [JsonPropertyName("banked"), JsonPropertyOrder(34), JsonRequired] public BankedShareDto?[]? Banked { get; set; }
+        [JsonPropertyName("antechamberCatchUpApplied"), JsonPropertyOrder(35), JsonRequired] public bool? AntechamberCatchUpApplied { get; set; }
+
         public SaveHeader ToHeader() => new(
             PersistenceJson.Need(Version, "version"),
             PersistenceJson.Need(RulesVersion, "rulesVersion"),
@@ -724,6 +747,9 @@ public static class Snapshot
 
         // The Momentum the unit holds (M1-20f). Required: Save always writes it (as null when the unit has none).
         [JsonPropertyName("momentum"), JsonPropertyOrder(23), JsonRequired] public MomentumDto? Momentum { get; set; }
+
+        // The experience the unit is worth (M1-21f). Required: Save always writes it (as null when the unit has none).
+        [JsonPropertyName("share"), JsonPropertyOrder(24), JsonRequired] public ShareDto? Share { get; set; }
     }
 
     /// <summary>
@@ -780,6 +806,30 @@ public static class Snapshot
             new(
                 new UnitId(PersistenceJson.Need(Target, "momentum target")),
                 PersistenceJson.Need(TurnEndsLeft, "momentum turnEndsLeft"));
+    }
+
+    /// <summary>A foe's experience share: its nominal value and the expected level in tenths (M1-21f).</summary>
+    private sealed class ShareDto
+    {
+        [JsonPropertyName("nominal"), JsonPropertyOrder(0), JsonRequired] public int? Nominal { get; set; }
+        [JsonPropertyName("expectedTenths"), JsonPropertyOrder(1), JsonRequired] public int? ExpectedTenths { get; set; }
+
+        public ExperienceShare ToShare() =>
+            new(PersistenceJson.Need(Nominal, "share nominal"), PersistenceJson.Need(ExpectedTenths, "share expectedTenths"));
+    }
+
+    /// <summary>One banked share: the foe that has left the state, and its share's fields (M1-21f).</summary>
+    private sealed class BankedShareDto
+    {
+        [JsonPropertyName("member"), JsonPropertyOrder(0), JsonRequired] public int? Member { get; set; }
+        [JsonPropertyName("nominal"), JsonPropertyOrder(1), JsonRequired] public int? Nominal { get; set; }
+        [JsonPropertyName("expectedTenths"), JsonPropertyOrder(2), JsonRequired] public int? ExpectedTenths { get; set; }
+
+        public BankedShare ToBanked() =>
+            new(
+                new UnitId(PersistenceJson.Need(Member, "banked member")),
+                PersistenceJson.Need(Nominal, "banked nominal"),
+                PersistenceJson.Need(ExpectedTenths, "banked expectedTenths"));
     }
 
     /// <summary>One round mark: the key and the round it was last stamped on (M1-16c-2 lead's call 2).</summary>

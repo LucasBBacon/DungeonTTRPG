@@ -1,8 +1,22 @@
 using System;
 using System.Collections.Immutable;
 using Dungeon.Core.ClassModel;
+using Dungeon.Core.Stats;
 
 namespace Dungeon.Core;
+
+/// <summary>
+/// What a foe is worth (M1-21f; ENM 16): <paramref name="Nominal"/>, its part of its group's experience before any scaling, 0
+/// to <see cref="ExperienceRules.Boss"/>, and <paramref name="ExpectedTenths"/>, the level that its group's room expects, in
+/// tenths, <see cref="ExperienceRules.MinTenths"/> to <see cref="ExperienceRules.MaxTenths"/>.
+/// </summary>
+public sealed record ExperienceShare(int Nominal, int ExpectedTenths);
+
+/// <summary>
+/// The <see cref="ExperienceShare"/> of a foe that has left the state and is not yet paid for (M1-21f):
+/// <paramref name="Member"/> is the foe, and the other two are its share's.
+/// </summary>
+public readonly record struct BankedShare(UnitId Member, int Nominal, int ExpectedTenths);
 
 /// <summary>
 /// The numbers of experience (M1-21f; ENM 16, 3.1): how a group's experience is split into its members' shares, what a share
@@ -30,6 +44,15 @@ public static class ExperienceRules
 
     /// <summary>What each of the levels 2 to 9 costs (ENM 16). Level 10's price comes with levels past 3 (M2-04).</summary>
     public const int PerLevel = 270;
+
+    /// <summary>The lowest level a room expects, in tenths.</summary>
+    public const int MinTenths = 10;
+
+    /// <summary>The highest level a room expects, in tenths.</summary>
+    public const int MaxTenths = 10 * UnitStats.MaxLevel;
+
+    /// <summary>The total that the Forecourt Top-up raises a hero to (RS 9.4): what level 3 takes.</summary>
+    public const int ForecourtTotal = 540;
 
     /// <summary>
     /// Splits <paramref name="band"/>, the group's experience, over its members by <paramref name="costs"/>, their frozen costs

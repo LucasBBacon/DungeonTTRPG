@@ -133,7 +133,7 @@ public class TurnIdTests
         Assert.NotEqual(StateDigest.Of(s), StateDigest.Of(changed));
 
         var json = Snapshot.Save(changed);
-        Assert.EndsWith(",\"turnId\":7,\"supply\":0,\"rested\":null}", json);
+        Assert.EndsWith(",\"turnId\":7,\"supply\":0,\"rested\":null,\"experience\":0,\"banked\":[],\"antechamberCatchUpApplied\":false}", json);
         var loaded = Snapshot.Load(json);
         Assert.Equal(7, loaded.TurnId);
         Assert.Equal(StateDigest.Of(changed), StateDigest.Of(loaded));

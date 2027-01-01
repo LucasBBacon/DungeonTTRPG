@@ -46,7 +46,7 @@ public class MomentumStateTests
     {
         var s = With(Fight(), P1, new Momentum(E3, 2));
         string json = Snapshot.Save(s);
-        Assert.Contains("\"empowerMarks\":[],\"momentum\":{\"target\":3,\"turnEndsLeft\":2}}", json);
+        Assert.Contains("\"empowerMarks\":[],\"momentum\":{\"target\":3,\"turnEndsLeft\":2},\"share\":null}", json);
 
         var loaded = Snapshot.Load(json);
         Assert.Equal(new Momentum(E3, 2), loaded.FindUnit(P1)!.Momentum);
@@ -63,7 +63,7 @@ public class MomentumStateTests
     public void No_momentum_is_written_as_null_and_a_missing_key_refused()
     {
         string json = Snapshot.Save(Calm());
-        Assert.Contains(",\"momentum\":null}", json);
+        Assert.Contains(",\"momentum\":null,\"share\":null}", json);
         Assert.Throws<SnapshotFormatException>(() => Snapshot.Load(json.Replace(",\"momentum\":null", "", StringComparison.Ordinal)));
 
         // A log names no rules version, so the save version alone refuses a save and a log made before Momentum.

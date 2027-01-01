@@ -56,7 +56,8 @@ public enum UnitRank { Minion, Standard, Elite, Boss }
 /// verb, then by target id, each pair once, every verb in <see cref="EmpowerMark.Verbs"/>, no target the unit itself, and all
 /// of one turn; held only in combat, and cleared at combat start and combat end. <see cref="Momentum"/> is the Momentum the
 /// unit holds (M1-20f; VG 6.7), or null: at most one, held only in combat by a party unit with a class, its target another unit
-/// in the state.
+/// in the state. <see cref="Share"/> is the experience the unit is worth (M1-21f; ENM 16), or null for none; only an enemy may
+/// have one.
 /// </summary>
 public sealed record Unit(
     UnitId Id,
@@ -81,7 +82,8 @@ public sealed record Unit(
     OnHitPolicy OffTurnOnHit = OnHitPolicy.Never,
     UnitClass? Class = null,
     ImmutableArray<EmpowerMark> EmpowerMarks = default,
-    Momentum? Momentum = null)
+    Momentum? Momentum = null,
+    ExperienceShare? Share = null)
 {
     private readonly ImmutableArray<PoolSpend> _spent = Spent.IsDefault ? [] : Spent;
     private readonly ImmutableArray<string> _abilities = Abilities.IsDefault ? [] : Abilities;
@@ -300,6 +302,10 @@ public readonly record struct RestMark(long Tick, int FightCount);
 /// <see cref="InventoryTuning.SupplyCap"/> only in a save from before the cap was lowered.
 /// <see cref="Rested"/> (M1-18c) marks the last completed short rest, null before the first: only <c>Rests.Complete</c>
 /// writes it, and nothing clears it, because a later tick or fight no longer matches it.
+/// <see cref="Experience"/> (M1-21f; ENM 16) is the hero's total, from 0 and with no upper bound. <see cref="Banked"/> holds the
+/// shares of the foes that have left the state and are not yet paid for, sorted by unit, each once; outside combat it is empty
+/// unless a decision is pending or the run has ended. <see cref="AntechamberCatchUpApplied"/> is true once the Forecourt Top-up
+/// (RS 9.4) has run, and the total is then at least <see cref="ExperienceRules.ForecourtTotal"/>.
 /// Two states with the same contents are not equal
 /// with <c>==</c> or <c>Equals</c> (the map and the arrays compare by reference); compare
 /// their <see cref="Snapshot.Save"/> text instead.
@@ -331,15 +337,26 @@ public sealed record GameState(
     int FightCount = 0,
     long TurnId = 0,
     int Supply = 0,
-    RestMark? Rested = null)
+    RestMark? Rested = null,
+    int Experience = 0,
+    ImmutableArray<BankedShare> Banked = default,
+    bool AntechamberCatchUpApplied = false)
 {
     private readonly ImmutableArray<ItemInstance> _items = Items.IsDefault ? [] : Items;
+    private readonly ImmutableArray<BankedShare> _banked = Banked.IsDefault ? [] : Banked;
 
     /// <summary>The run's item instances, sorted by id; never an uninitialised array.</summary>
     public ImmutableArray<ItemInstance> Items
     {
         get => _items;
         init => _items = value.IsDefault ? [] : value;
+    }
+
+    /// <summary>The shares not yet paid, sorted by unit, each once; never an uninitialised array.</summary>
+    public ImmutableArray<BankedShare> Banked
+    {
+        get => _banked;
+        init => _banked = value.IsDefault ? [] : value;
     }
 
     /// <summary>True while a fight is in progress (DH 10.3's <c>combatActive</c>).</summary>
@@ -366,7 +383,9 @@ public sealed record GameState(
     /// level 1 to <see cref="ClassLevels.Built"/>. Its talents (M1-21b) are held to the form of the stances and need level
     /// <see cref="ClassLevels.FirstTalent"/>; its subclass, when it has one, is a content id and needs level
     /// <see cref="ClassFeatures.SubclassLevel"/>; a missing pick is not refused. Whether the ids name records, and whether the
-    /// class offers the picks, is not checked, since that needs the rules.
+    /// class offers the picks, is not checked, since that needs the rules. A unit's <see cref="Unit.Share"/> (M1-21f), which
+    /// only an enemy may have, is worth 0 to <see cref="ExperienceRules.Boss"/>, and its expected level is
+    /// <see cref="ExperienceRules.MinTenths"/> to <see cref="ExperienceRules.MaxTenths"/> tenths.
     /// <paramref name="hero"/>, when given, must name a party unit in the state. The run starts out of combat, not ended, with <see cref="NextEventSeq"/> 1.
     /// </summary>
     public static GameState Create(
@@ -1430,6 +1449,70 @@ public sealed record GameState(
     }
 
     /// <summary>
+    /// Refuses experience (M1-21f) the run cannot hold: a negative total; the Forecourt's flag on a total below
+    /// <see cref="ExperienceRules.ForecourtTotal"/>, since nothing lowers a total; banked shares that are not sorted by unit,
+    /// each once, or whose unit is still in the state, or that are out of a share's bounds; and a bank with no fight, no
+    /// pending decision and no run end, where it would have been paid.
+    /// </summary>
+    internal static void CheckExperience(
+        ImmutableArray<Unit> units, CombatState? combat, RunEnd? ended, PendingDecision? pending, int experience,
+        ImmutableArray<BankedShare> banked, bool toppedUp)
+    {
+        if (experience < 0)
+        {
+            throw new ArgumentException($"Invalid run: experience {experience} is negative.", nameof(experience));
+        }
+
+        if (toppedUp && experience < ExperienceRules.ForecourtTotal)
+        {
+            throw new ArgumentException(
+                $"Invalid run: the Forecourt Top-up has run, but experience {experience} is below {ExperienceRules.ForecourtTotal}.",
+                nameof(toppedUp));
+        }
+
+        for (int i = 0; i < banked.Length; i++)
+        {
+            var (member, nominal, tenths) = banked[i];
+            if (i > 0 && banked[i - 1].Member.Value >= member.Value)
+            {
+                throw new ArgumentException(
+                    $"Invalid run: the banked shares must be sorted by unit, each once ({banked[i - 1].Member.Value} then {member.Value}).",
+                    nameof(banked));
+            }
+
+            if (units.Any(u => u.Id == member))
+            {
+                throw new ArgumentException(
+                    $"Invalid run: the share of unit {member.Value} is banked, but the unit is still in the state.", nameof(banked));
+            }
+
+            CheckShare(nominal, tenths, $"Invalid run: the banked share of unit {member.Value}", nameof(banked));
+        }
+
+        if (!banked.IsEmpty && combat is null && pending is null && ended is null)
+        {
+            throw new ArgumentException(
+                "Invalid run: experience is banked outside combat, with no pending decision and no run end.", nameof(banked));
+        }
+    }
+
+    // The bounds of a share (M1-21f), on a foe or banked; `who` names the share and the message goes on from it.
+    private static void CheckShare(int nominal, int tenths, string who, string param)
+    {
+        if (nominal is < 0 or > ExperienceRules.Boss)
+        {
+            throw new ArgumentException($"{who} is worth {nominal}; a share is 0 to {ExperienceRules.Boss}.", param);
+        }
+
+        if (tenths is < ExperienceRules.MinTenths or > ExperienceRules.MaxTenths)
+        {
+            throw new ArgumentException(
+                $"{who} has an expected level of {tenths} tenths; it is {ExperienceRules.MinTenths} to {ExperienceRules.MaxTenths}.",
+                param);
+        }
+    }
+
+    /// <summary>
     /// <see cref="CheckItems(GridMap, ImmutableArray{Unit}, ImmutableArray{ItemInstance}, int, int, int)"/> on
     /// <paramref name="s"/>'s own fields, for state-based callers.
     /// </summary>
@@ -2387,6 +2470,17 @@ public sealed record GameState(
         }
 
         CheckClass(unit, st, who, units);
+
+        // M1-21f: a foe alone is worth experience.
+        if (unit.Share is { } share)
+        {
+            if (unit.Faction != Faction.Enemy)
+            {
+                throw new ArgumentException($"{who}has an experience share; only a foe is worth one.", units);
+            }
+
+            CheckShare(share.Nominal, share.ExpectedTenths, $"{who}has an experience share that", units);
+        }
     }
 
     // M1-19b plan calls 1 to 3: a class and its stances are content ids, the stances ordinal-sorted and distinct, on a party
