@@ -20,12 +20,12 @@ public static class CombatEnd
     /// the current unit's turn ends as in <see cref="Turns.EndTurn"/> (<see cref="TurnEnded"/>, then the turn-end step),
     /// skipped when the turn is vacated (its holder is dead and has no turn-end step, CO 5.4, or its turn has already
     /// ended, M1-12a plan call 10) and under the <see cref="CombatState.BeforeRound1"/> marker (no turn has started: "If
-    /// the fight is won, no <c>TurnStarted</c> or <c>TurnEnded</c> follows", M1-10 rulings record 5, step 8); 2, <c>combatOnly</c> instances and windows whose
-    /// source is gone end (<see cref="Clock.CombatEnd"/>; M1-12a plan call 15: reasons
-    /// <see cref="ConditionEndReason.CombatEnd"/> and <see cref="ConditionEndReason.SourceGone"/>, and a Steeled an end
-    /// grants ends at once, so nothing <c>combatOnly</c> survives the fight); 3, Downed companions get up; 4, the
-    /// banked experience shares are paid to the hero (<see cref="ExperienceBank.Pay"/>; <see cref="ExperienceGained"/>;
-    /// M1-21f), then the Forecourt Top-up where the hero stands on the floor-1 Forecourt (<see cref="ForecourtTopUp"/>;
+    /// the fight is won, no <c>TurnStarted</c> or <c>TurnEnded</c> follows", M1-10 rulings record 5, step 8); 2,
+    /// <c>combatOnly</c> instances and windows whose source is gone end (<see cref="Clock.CombatEnd"/>; M1-12a plan
+    /// call 15: reasons <see cref="ConditionEndReason.CombatEnd"/> and <see cref="ConditionEndReason.SourceGone"/>, and
+    /// a Steeled an end grants ends at once, so nothing <c>combatOnly</c> survives the fight); 3, Downed companions get
+    /// up; 4, the banked experience shares are paid to the hero (<see cref="ExperienceBank.Pay"/>;
+    /// <see cref="ExperienceGained"/>; M1-21f), then the Forecourt Top-up where the hero stands on the floor-1 Forecourt (<see cref="ForecourtTopUp"/>;
     /// RS 9.4), which no play reaches before M1-35; the level that the experience gives is asked about after this, by the
     /// settle loop (<see cref="ClassModel.LevelUps"/>), since it waits for an answer out of combat; 5, the combat state is
     /// cleared, every unit gets a fresh turn budget (out-of-combat time, AB 6.8), loses any opener mark (M1-11 plan call 7)

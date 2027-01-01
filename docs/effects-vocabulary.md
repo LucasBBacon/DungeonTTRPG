@@ -319,12 +319,13 @@ A command's result lists its events in dispatch phases, each phase followed by t
 fires, in firing order. For an ordinary command the phases are its own events, then each pass of the settle loop
 (a won fight's end, round 1's start, or a vacated turn's resumption; M1-11). Out of combat the last settle pass is the
 experience of foes that died there and the question about a level-up (M1-21f); neither is a rule event, and nothing is
-dispatched for them. For an opener (a use out of combat that affects another faction) they are combat start (`CombatStarted` and the held messages), then the use, then
-the settle passes. For a short rest the phases are each tick in turn, dispatched step by step and then settled,
-then the completion's events, then the settle passes; each tick and the completion has its own counter (M1-18b).
-An interrupted rest ends after the tick that stopped it with `RestInterrupted`, and has no completion. Dispatch
-stops once the run ends, and the settle loop does not run while a decision is pending. Otherwise all phases share
-one firing counter, so the 64-firing bound applies to a command, or to one tick or the completion of a short rest.
+dispatched for them. For an opener (a use out of combat that affects another faction) they are combat start
+(`CombatStarted` and the held messages), then the use, then the settle passes. For a short rest the phases are each
+tick in turn, dispatched step by step and then settled, then the completion's events, then the settle passes; each
+tick and the completion has its own counter (M1-18b). An interrupted rest ends after the tick that stopped it with
+`RestInterrupted`, and has no completion. Dispatch stops once the run ends, and the settle loop does not run while a
+decision is pending. Otherwise all phases share one firing counter, so the 64-firing bound applies to a command, or to
+one tick or the completion of a short rest.
 A consumer that needs phase boundaries reads the marker events (`CombatStarted`, `AbilityUsed`, `TurnStarted`,
 `CombatEnded`), not positions. A rejected command fires nothing.
 

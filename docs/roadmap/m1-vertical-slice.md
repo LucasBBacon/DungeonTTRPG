@@ -3008,9 +3008,9 @@ M1-21c, [plan](../superpowers/plans/2026-12-30-m1-21c-pivot.md)]
 **M1-21e:** Practised Hand (boxes 9 and 10; rules 46, save 32). [built
 in M1-21e, [plan](../superpowers/plans/2026-12-31-m1-21e-practised-hand.md)]
 **M1-21f:** experience, the Top-up and the level-ups (boxes 1, 2, 3 and
-5; 3 and 5 in part, since no command sets the flag before M1-35, which has a Done-when
-box for it; rules 47, save 33), and the close. [built in M1-21f,
-[plan](../superpowers/plans/2027-01-01-m1-21f-levels.md)]
+5; 3 and 5 in part, since no command sets the flag before M1-35, which
+has a Done-when box for it; rules 47, save 33), and the close. [built in
+M1-21f, [plan](../superpowers/plans/2027-01-01-m1-21f-levels.md)]
 No rule could raise a level before M1-21f, so no pick was ever offered
 and inert. In play a level comes once foes have shares (M1-31) or the
 Top-up is called (M1-35). A carry below ends with the PR that took it,
@@ -4721,8 +4721,9 @@ Top-up trigger and F1 guard, M1 by D-03); BR-3.
     `LevelUp`, and every command but the answer is refused then
     (`DecisionPending`), so the arena needs no check of its own for it;
   - shares are paid at a fight's end, or out of combat as soon as no
-    decision is pending (`Engine.Settle`). Once a foe may stay out of the fight, one that dies
-    while a fight goes on is paid at that fight's end.
+    decision is pending (`Engine.Settle`). Once a foe may stay out of
+    the fight, one that dies while a fight goes on is paid at that
+    fight's end.
 - Carried from M1-16e-4:
   - the Kiter's Step square against the arena lock and trap triggers,
     with M1-30;

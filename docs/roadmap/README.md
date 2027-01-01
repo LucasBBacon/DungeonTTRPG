@@ -6466,10 +6466,11 @@ Next step after merge: M1-21f (experience and the level-ups).
 
 M1-21f ([plan](../superpowers/plans/2027-01-01-m1-21f-levels.md)). PR: <!-- LEAD: the pull request's link -->. It is the last of six PRs for M1-21, and closes it.
 
-**What was built.** A foe may be worth experience. Its share is held when it dies and paid once: when the fight ends, or at once
-out of combat, 50% to 150% of it by the hero's level against the level its room expects. At 270 and 540 experience a hero with a
-class is asked for its next level's pick, a talent at level 2 and the subclass at level 3, one question for each level. The level,
-its 10 HP and the pick come with the answer. The Forecourt Top-up, which brings a hero to 540 before the boss, is built as a rule.
+**What was built.** A foe may be worth experience. Its share is held when it dies and paid once: when the fight ends, or out
+of combat as soon as no question waits, 50% to 150% of it by the hero's level against the level its room expects. At 270 and
+540 experience a hero with a class is asked for its next level's pick, a talent at level 2 and the subclass at level 3, one
+question for each level. The level, its 10 HP and the pick come with the answer. The Forecourt Top-up, which brings a hero
+to 540 before the boss, is built as a rule.
 
 **What a player sees: nothing yet.** No foe in the content or the demo is worth experience, the demo's hero has no class and the
 demo has no foe. M1-22 brings the foes' costs, M1-31 gives the placed foes their shares, M1-35 calls the Top-up, and M1-25 and
@@ -6534,20 +6535,20 @@ in M1-21e, 1, 2, 3 and 5 in M1-21f.
 | Id | Built | Left for a later step |
 |---|---|---|
 | ENM 16 | the experience rules, as in the table above | as in the table above; the loot summary's line: M1-33 or M1-37, with a box |
-| VG 7.6 | Grim Resolve (M1-21b), Pivot (M1-21c), Drive Through (M1-21d), and their choice at level 2 (M1-21f) | the menus of levels 7 and 10, rank II, Low Cut: M2-04 |
+| VG 7.6 | Grim Resolve (M1-21b), Pivot (M1-21c), Drive Through (M1-21d), and their choice at level 2 (M1-21f) | the menus of levels 7 and 10, rank II, Low Cut, Pivot and Drive Through on Ram: M2-04 |
 | VG 8.1, CL 7.3 | the Weaponmaster with Practised Hand (M1-21a, M1-21e), and its choice at level 3 (M1-21f) | the glint and the two policies as a setting: M1-25; Borrowed Form, Sure Form, Arsenal, `LeanSpread`: M2-04 |
 | CL 7.4 | the talent and the subclass of the ladder | ability rises, offers and later levels: M2-04 |
 | AB 6.2 | a level-up refills nothing (`LevelUpDecisionTests.The_hp_rises_by_the_rise_and_nothing_is_refilled`) | |
 | AB 6.9, 10.1 | the level-ups as questions, one for each level, out of combat | the screen: M1-37; the camp catch-up: M2-20; companions: M2-21; offers: M2-04 |
-| RS 9.4 | the Top-up rule | the trigger, the arena lock, the live order: M1-35, with a box |
+| RS 9.4 | the Top-up rule | the trigger, the arena lock, the live order: M1-35, with a box; the line on screen: M1-37 |
 
-Carries, each also in its step: M1-22 (the costs behind a share); M1-23 (a loop that wins a fight may meet a level-up); M1-25
-(the events, a plain card, the client's rules, the text of Practised Hand once its policies can change); M1-31 (the shares,
-with a box); M1-33 (the experience line, the summary after the cards; the box stands in M1-37); M1-35 (the Forecourt, with a box); M1-37 (the cards,
-the Top-up's line); M1-38 (the bot's answer, the Top-up's rate, the `levelUpHp` column); M1-39 (the answers in the replays);
-M2-02 (Downed, with a box); M2-04 (levels past 3); M2-10 (a foe that flees, yields or is cowed, with a box); M2-13 (a Void
-fall); M2-19 (the values of a trimmed floor); M2-20 (the camp catch-up); M2-21 (companions); M2-25 (a fight the party
-leaves).
+Carries, each also in its step: M1-22 (the costs behind a share); M1-23 (a loop that wins a fight may meet a level-up);
+M1-25 (the events, a plain card, the client's rules, the text of Practised Hand once its policies can change); M1-31 (the
+shares, with a box); M1-33 (the experience line, the summary after the cards; the box stands in M1-37); M1-35 (the
+Forecourt, with a box); M1-37 (the cards, the Top-up's line); M1-38 (the bot's answer, the Top-up's rate, the `levelUpHp`
+column); M1-39 (the answers in the replays); M2-02 (Downed, with a box); M2-04 (levels past 3); M2-10 (a foe that flees,
+yields or is cowed, with a box); M2-13 (a Void fall); M2-19 (the values of a trimmed floor); M2-20 (the camp catch-up);
+M2-21 (companions); M2-25 (a fight the party leaves).
 
 Final review: four reviewers (the rules in play, the state and the saves, the documents, the close of M1-21) found nothing
 blocking and seven minors. One played 4,000 random runs without a share on the code before and after this step: every event,
