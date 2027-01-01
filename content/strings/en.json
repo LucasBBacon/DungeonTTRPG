@@ -180,6 +180,8 @@
     {"key": "monster.kennel_mastiff.name", "text": "Kennel Mastiff", "field": "name"},
     {"key": "monster.poacher.name", "text": "Poacher", "field": "name"},
     {"key": "monster.whelp.name", "text": "Whelp", "field": "name"},
+    {"key": "monsters.tint.stronger", "text": "stronger than usual", "field": "label"},
+    {"key": "monsters.tint.weaker", "text": "weaker than usual", "field": "label"},
     {"key": "option.vanguard.empower.name", "text": "Empower", "field": "name"},
     {"key": "option.vanguard.empower.rank1.text", "text": "The weapon's verb gains its Empower line on this hit.", "field": "line"},
     {"key": "option.vanguard.hew.name", "text": "Hew", "field": "name"},

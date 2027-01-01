@@ -21,7 +21,8 @@ namespace Dungeon.Core.MonsterModel;
 /// attacks. Each has its name in <c>strings/en.json</c>, at <c>&lt;id&gt;.name</c>. A field or a value of the design that no code
 /// reads yet is refused by name, with the step it arrives with. Every id of a loaded record resolves: its at-wills and its
 /// reaction to abilities that a monster may have, its gear to items without properties that fit their places. Monsters need
-/// the tuning, <see cref="MonsterTuningKind"/>'s.
+/// the tuning, <see cref="MonsterTuningKind"/>'s, and each can exist at every level of its shift: its main and its secondary
+/// ability stay in range, and it has HP.
 /// </summary>
 public sealed class MonstersKind : ContentKind, INamedRecordSource
 {
@@ -103,11 +104,13 @@ public sealed class MonstersKind : ContentKind, INamedRecordSource
     public override void Resolve(ContentSet set)
     {
         var rows = set.RecordsIn(FileName);
-        if (!rows.IsEmpty && set.Find<MonsterTuning>(MonsterTuning.RecordId) is null)
+        if (rows.IsEmpty)
         {
-            throw Fail(RecordsPath, $"there is no {MonsterTuningKind.File}, and a monster's numbers come from it.");
+            return;
         }
 
+        var tuning = set.Find<MonsterTuning>(MonsterTuning.RecordId)
+            ?? throw Fail(RecordsPath, $"there is no {MonsterTuningKind.File}, and a monster's numbers come from it.");
         for (int i = 0; i < rows.Length; i++)
         {
             string at = Item(RecordsPath, i);
@@ -117,6 +120,7 @@ public sealed class MonstersKind : ContentKind, INamedRecordSource
             ResolveAttacks(set, Member(at, "attacks"), monster.Attacks);
             ResolveReaction(set, Member(at, "reaction"), monster.Reaction);
             ResolveLoadout(set, Member(at, "loadout"), monster);
+            ResolveLevels(tuning, at, monster);
         }
     }
 
@@ -248,6 +252,33 @@ public sealed class MonstersKind : ContentKind, INamedRecordSource
         if (!monster.Attacks.Any(a => a.Item == weapon))
         {
             throw Fail(field, $"no attack is made with \"{id}\".");
+        }
+    }
+
+    // The abilities and the HP at each level of the shift. An ability that is neither main nor secondary does not move.
+    private static void ResolveLevels(MonsterTuning tuning, string at, MonsterDefinition monster)
+    {
+        for (int shift = monster.ShiftMin; shift <= monster.ShiftMax; shift++)
+        {
+            int level = monster.NativeLevel + shift;
+            var (abilities, hp) = Monsters.Shifted(tuning, monster, level);
+            NeedScore(monster.Main);
+            NeedScore(monster.Secondary);
+            if (hp < 1)
+            {
+                throw Fail(Member(at, "hp"), $"at level {level} the HP is {hp}; it is at least 1.");
+            }
+
+            void NeedScore(Ability ability)
+            {
+                int score = abilities[ability];
+                if (score < UnitStats.MinAbility || score > UnitStats.MaxAbility)
+                {
+                    throw Fail(
+                        Member(Member(at, "abilities"), ClassJson.Token(ability)),
+                        $"at level {level} the ability is {score}; it is {UnitStats.MinAbility} to {UnitStats.MaxAbility}.");
+                }
+            }
         }
     }
 

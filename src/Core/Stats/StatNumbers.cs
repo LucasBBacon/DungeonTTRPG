@@ -150,6 +150,6 @@ public static class StatNumbers
         return targets.ToImmutable();
     }
 
-    // SM 6: +2 at levels 0-4, +3 at 5-8, +4 at 9-12.
-    private static long ProficiencyOf(int level) => level <= 4 ? 2 : level <= 8 ? 3 : 4;
+    /// <summary>The proficiency of a unit of <paramref name="level"/> (SM 6): +2 at levels 0-4, +3 at 5-8, +4 at 9-12.</summary>
+    internal static int ProficiencyOf(int level) => level <= 4 ? 2 : level <= 8 ? 3 : 4;
 }
