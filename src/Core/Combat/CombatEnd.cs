@@ -25,12 +25,20 @@ public static class CombatEnd
     /// source is gone end (<see cref="Clock.CombatEnd"/>; M1-12a plan call 15: reasons
     /// <see cref="ConditionEndReason.CombatEnd"/> and <see cref="ConditionEndReason.SourceGone"/>, and a Steeled an end
     /// grants ends at once, so nothing <c>combatOnly</c> survives the fight); 3, Downed companions get up; 4, the
-    /// banked experience shares are paid to the hero (<see cref="ExperienceBank.Pay"/>; <see cref="ExperienceGained"/>; M1-21f), and
-    /// level-ups, which are not built yet; 5, the combat state is cleared, every unit gets a fresh turn budget (out-of-combat time, AB 6.8), loses
+    /// banked experience shares are paid to the hero (<see cref="ExperienceBank.Pay"/>; <see cref="ExperienceGained"/>; M1-21f), then
+    /// the Forecourt Top-up where the hero stands on the floor-1 Forecourt (<see cref="ForecourtTopUp"/>; RS 9.4), which no play
+    /// reaches before M1-35, and level-ups, which are not built yet; 5, the combat state is cleared, every unit gets a fresh turn budget (out-of-combat time, AB 6.8), loses
     /// any opener mark (M1-11 plan call 7) and any Momentum (<see cref="MomentumEnded"/>, M1-20f), the clock leaves its turn step (<see cref="ClockStep.None"/>), and
     /// <see cref="CombatEnded"/> (<see cref="CombatEndReason.Win"/>) is emitted. Step 3 is an empty seam.
     /// </summary>
-    public static (ImmutableArray<GameEvent> Events, GameState Next) EndIfWon(RulesContext rules, GameState s)
+    public static (ImmutableArray<GameEvent> Events, GameState Next) EndIfWon(RulesContext rules, GameState s) =>
+        EndIfWon(rules, s, ForecourtTopUp.HeroIsThere(s));
+
+    /// <summary>
+    /// <see cref="EndIfWon(RulesContext, GameState)"/>, told by <paramref name="onForecourt"/> whether the hero stands on the
+    /// floor-1 Forecourt, which no map has before M1-28: the tests say so themselves.
+    /// </summary>
+    internal static (ImmutableArray<GameEvent> Events, GameState Next) EndIfWon(RulesContext rules, GameState s, bool onForecourt)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentNullException.ThrowIfNull(s);
@@ -64,6 +72,13 @@ public static class CombatEnd
         // 4. The banked shares are paid, all by the level the hero has now (M1-21f; ENM 16).
         (var paid, next) = ExperienceBank.Pay(next);
         events.AddRange(paid);
+
+        //    Then the Forecourt Top-up, so that the shares are paid at the level from before it (RS 9.4; D-03 item 3).
+        if (onForecourt)
+        {
+            (var toppedUp, next) = ForecourtTopUp.Apply(next);
+            events.AddRange(toppedUp);
+        }
 
         // A Momentum on an ally outlasts the last enemy (M1-20f; VG 6.7), so the fight's end ends it here.
         foreach (var unit in next.Units)

@@ -549,3 +549,12 @@ public readonly record struct PaidShare(UnitId Member, int Nominal, int Expected
 /// rule event. The record compares <paramref name="Shares"/> by reference; compare them with <c>SequenceEqual</c>.
 /// </summary>
 public sealed record ExperienceGained(int Total, ImmutableArray<PaidShare> Shares) : GameEvent;
+
+/// <summary>
+/// The Forecourt Top-up, which a player never reads as "catch-up" (M1-21f; RS 9.4; D-03; <see cref="ForecourtTopUp"/>): the
+/// hero's experience went from <paramref name="From"/> to <paramref name="To"/>, which is at least
+/// <see cref="ExperienceRules.ForecourtTotal"/>, and <paramref name="Overflow"/> is what it has above that. It comes once in a
+/// run, after the <see cref="ExperienceGained"/> of the same fight, also for a hero that had enough already; the two totals are
+/// then equal. It is not folded, and it raises no rule event.
+/// </summary>
+public sealed record AntechamberCatchUp(int From, int To, int Overflow) : GameEvent;
