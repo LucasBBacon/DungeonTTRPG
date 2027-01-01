@@ -8,6 +8,7 @@ using Dungeon.Core.ClassModel;
 using Dungeon.Core.Combat;
 using Dungeon.Core.Content;
 using Dungeon.Core.Items;
+using Dungeon.Core.MonsterModel;
 using static Dungeon.Core.Content.ContentJson;
 
 namespace Dungeon.Core.Validation.Checks;
@@ -584,7 +585,7 @@ public sealed class UngrantedClassLinkCheck : ClassLayerCheck
 
 /// <summary>
 /// <c>content.CL122.ClassGatedContent</c> (CL 12.2): no dungeon, encounter or reward names a class. Today that is an item's
-/// <c>tags</c>: none is the id of a loaded class, subclass, feature of either, option, pool, stance, talent or Empower line, or
+/// <c>tags</c> and a monster's <c>atWills</c>: none is the id of a loaded class, subclass, feature of either, option, pool, stance, talent or Empower line, or
 /// of an ability that a feature or an option links. A later record kind with a requirement or gate field is added here, with
 /// its file in <see cref="ClassLayerCheck.Reads"/>.
 /// </summary>
@@ -601,7 +602,8 @@ public sealed class ClassGatedContentCheck : ClassLayerCheck
             EmpowerKind.File,
             SubclassesKind.File,
             TalentsKind.File,
-            ItemsKind.File)
+            ItemsKind.File,
+            MonstersKind.File)
     {
     }
 
@@ -613,14 +615,24 @@ public sealed class ClassGatedContentCheck : ClassLayerCheck
         for (int i = 0; i < items.Length; i++)
         {
             var item = (ItemDefinition)items[i];
-            for (int j = 0; j < item.Tags.Length; j++)
+            Names(ItemsKind.File, item.Id, Member(Item("$.items", i), "tags"), item.Tags);
+        }
+
+        // A monster's reaction needs no look: no feature and no option can link a reaction (ClassJson.NeedTrigger).
+        var monsters = content.RecordsIn(MonstersKind.File);
+        for (int i = 0; i < monsters.Length; i++)
+        {
+            var monster = (MonsterDefinition)monsters[i];
+            Names(MonstersKind.File, monster.Id, Member(Item("$.monsters", i), "atWills"), monster.AtWills);
+        }
+
+        void Names(string file, string record, string field, ImmutableArray<string> ids)
+        {
+            for (int j = 0; j < ids.Length; j++)
             {
-                if (NamedRecords.Contains(classIds, item.Tags[j]))
+                if (NamedRecords.Contains(classIds, ids[j]))
                 {
-                    fail(
-                        ItemsKind.File,
-                        Item(Member(Item("$.items", i), "tags"), j),
-                        $"\"{item.Id}\" names \"{item.Tags[j]}\" of the class layer; no content is gated by class (CL 12.2).");
+                    fail(file, Item(field, j), $"\"{record}\" names \"{ids[j]}\" of the class layer; no content is gated by class (CL 12.2).");
                 }
             }
         }

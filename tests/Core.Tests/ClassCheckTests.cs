@@ -2,6 +2,7 @@ using Dungeon.Core.AbilityModel;
 using Dungeon.Core.ClassModel;
 using Dungeon.Core.Content;
 using Dungeon.Core.Items;
+using Dungeon.Core.MonsterModel;
 using Dungeon.Core.Validation;
 using Dungeon.Core.Validation.Checks;
 using Xunit;
@@ -51,7 +52,7 @@ public class ClassCheckTests
         Assert.Equal<string>([Classes, OptionsKind.File], new UngrantedClassLinkCheck().Reads);
         Assert.Equal<string>([Classes, OptionsKind.File], new UnlinkedClassGrantCheck().Reads);
         Assert.Equal<string>(
-            [Classes, OptionsKind.File, PoolsKind.File, StancesKind.File, EmpowerKind.File, SubclassesKind.File, TalentsKind.File, ItemsKind.File],
+            [Classes, OptionsKind.File, PoolsKind.File, StancesKind.File, EmpowerKind.File, SubclassesKind.File, TalentsKind.File, ItemsKind.File, MonstersKind.File],
             new ClassGatedContentCheck().Reads);
     }
 
@@ -576,6 +577,21 @@ public class ClassCheckTests
             Swap(SubclassesKind.File, "\"hitTarget\", \"trigger\": \"onHit\"", "\"hitTarget\", \"trigger\": \"bonusAction\", \"ability\": \"ability.test.kick\""),
             Swap(ItemsKind.File, ChainMail, ChainMail + "\"tags\": [\"ability.test.kick\"], "))));
         Assert.Equal((ItemsKind.File, "$.items[1].tags[0]"), (failure.File, failure.Field));
+    }
+
+    /// <summary>M1-22a: a monster holds no ability that a class's feature or option links, and the failure is at the at-will.</summary>
+    [Fact]
+    public void A_monster_with_a_classs_ability_fails()
+    {
+        const string Shout = "ability.test.shout";
+        var failure = Assert.Single(new ClassGatedContentCheck().Run(ItemFixtures.RepositoryWith(
+            Append(Abilities, $"  {{\"id\": \"{Shout}\", \"kind\": \"atWill\", \"cost\": \"none\", \"target\": {{\"shape\": \"self\"}}, \"effects\": [\"cond.dodging\"]}}"),
+            Swap(Classes, "\"pool\": \"pool.surge\", \"effectKinds\": [\"action.extra\"]", "\"effectKinds\": [\"action.extra\"]"),
+            OnslaughtLinks(Shout),
+            Ungranted("ability.vanguard.onslaught"),
+            Swap(MonstersKind.File, "[\"natural.claw\", \"act.shove\", \"act.shove_prone\"]", $"[\"natural.claw\", \"{Shout}\"]"))));
+        Assert.Equal((MonstersKind.File, "$.monsters[1].atWills[1]"), (failure.File, failure.Field));
+        Assert.Contains($"\"monster.kennel_mastiff\" names \"{Shout}\" of the class layer", failure.Problem, StringComparison.Ordinal);
     }
 
     [Theory]

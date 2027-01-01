@@ -88,6 +88,23 @@ public class ContentHashTests
             ContentHashing.Compute(ContentLoader.Load([Streams("RS")])).GenContent);
     }
 
+    /// <summary>OD-26, M1-22a: what a monster is and costs is part of <c>genContentHash</c>; its name is not.</summary>
+    [Fact]
+    public void Editing_a_monster_or_its_tuning_changes_the_generation_hash()
+    {
+        var files = ReadRepositoryContent();
+        var before = ContentHashing.Compute(ContentLoader.Load(files));
+
+        Assert.NotEqual(before.GenContent, Edited("monsters/monsters.json", "\"hp\": 14", "\"hp\": 15").GenContent);
+        Assert.NotEqual(before.GenContent, Edited("monsters/tuning.json", "[4, 5, 7,", "[3, 5, 7,").GenContent);
+        var renamed = Edited("strings/en.json", "\"Kennel Mastiff\"", "\"Kennel Dog\"");
+        Assert.Equal((before.Manifest, before.GenContent), (renamed.Manifest, renamed.GenContent));
+        Assert.NotEqual(before.Display, renamed.Display);
+
+        ContentHashSet Edited(string file, string from, string to) => ContentHashing.Compute(ContentLoader.Load(
+            files.Select(f => f.Name == file ? f with { Text = ReplaceFirst(f.Text, from, to) } : f).ToArray()));
+    }
+
     // --- Drift guard ---
 
     [Fact]
