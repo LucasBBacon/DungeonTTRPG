@@ -100,7 +100,7 @@ dotnet run --project src/Sim -- content-hashes   # src/Core/Content/ContentHashe
 dotnet run --project src/Sim -- stream-handles   # src/Core/Random/StreamHandles.g.cs, the typed stream handles, from registry/streams.json
 ```
 
-Run `name-list` after editing the appendix, `content-hashes` after any change under `content/`, and `stream-handles` after any change to `registry/streams.json`.
+Run `name-list` after editing the appendix, `content-hashes` after any change under `content/`, and `stream-handles` after any change to `registry/streams.json`. A file that would not change is not written.
 
 ## Architecture
 

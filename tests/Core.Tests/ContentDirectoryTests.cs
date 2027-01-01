@@ -9,11 +9,11 @@ namespace Dungeon.Core.Tests;
 /// </summary>
 public sealed class ContentDirectoryTests : IDisposable
 {
-    private readonly string _root = Path.Combine(Path.GetTempPath(), "dungeon-content-" + Guid.NewGuid().ToString("N"));
+    private readonly TempFolder _folder = new("dungeon-content-");
 
-    public ContentDirectoryTests() => Directory.CreateDirectory(_root);
+    private string Root => _folder.Path;
 
-    public void Dispose() => Directory.Delete(_root, recursive: true);
+    public void Dispose() => _folder.Dispose();
 
     [Fact]
     public void Reads_json_files_named_with_slashes_in_ordinal_order()
@@ -23,7 +23,7 @@ public sealed class ContentDirectoryTests : IDisposable
         Write("Zeta.json", "{}"u8.ToArray());
         Write("notes.txt", "ignored"u8.ToArray());
 
-        var files = ContentDirectory.Read(_root);
+        var files = ContentDirectory.Read(Root);
 
         Assert.Equal(["Zeta.json", "registry/checks.json", "strings/en.json"], files.Select(f => f.Name).ToArray());
         Assert.Equal("{\"a\": \"é\"}", files[2].Text);
@@ -34,7 +34,7 @@ public sealed class ContentDirectoryTests : IDisposable
     {
         Write("strings/en.json", [(byte)'{', 0xC3, 0x28, (byte)'}']);
 
-        var ex = Assert.Throws<InvalidDataException>(() => ContentDirectory.Read(_root));
+        var ex = Assert.Throws<InvalidDataException>(() => ContentDirectory.Read(Root));
 
         Assert.Contains("en.json", ex.Message);
         Assert.Contains("not valid UTF-8", ex.Message);
@@ -45,7 +45,7 @@ public sealed class ContentDirectoryTests : IDisposable
     {
         Write("registry/checks.json", [0xEF, 0xBB, 0xBF, (byte)'{', (byte)'}']);
 
-        var ex = Assert.Throws<InvalidDataException>(() => ContentDirectory.Read(_root));
+        var ex = Assert.Throws<InvalidDataException>(() => ContentDirectory.Read(Root));
 
         Assert.Contains("checks.json", ex.Message);
         Assert.Contains("byte order mark", ex.Message);
@@ -53,7 +53,7 @@ public sealed class ContentDirectoryTests : IDisposable
 
     private void Write(string name, byte[] bytes)
     {
-        string path = Path.Combine(_root, name);
+        string path = Path.Combine(Root, name);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllBytes(path, bytes);
     }
