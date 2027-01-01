@@ -29,9 +29,9 @@ public sealed record EndTurnCommand(UnitId Unit) : Command;
 /// faction takes one tick, as a step does (AB 6.8). The first failing check, in AB 14.3's order, is the refusal's
 /// <see cref="CommandError"/> (<see cref="AbilityModel.AbilityUse.CheckTarget"/>). <see cref="Mode"/> is the attack's mode
 /// (WA-4) and is read only by a weapon attack: any other ability refuses a mode with <see cref="CommandError.InvalidOption"/>,
-/// and an undefined value throws <see cref="ArgumentOutOfRangeException"/>. It is null for every other use, and the log
-/// writes it (<c>attackMode</c>) only when set. <see cref="DeclineVerb"/> is the verb opt-out (M1-16c-2 lead's call 6;
-/// W 7.1): the weapon attack drops its optional verb (Push, Topple, Cleave). It is refused with
+/// and an undefined value throws <see cref="System.ArgumentOutOfRangeException"/>. It is null for every other use, and
+/// the log writes it (<c>attackMode</c>) only when set. <see cref="DeclineVerb"/> is the verb opt-out (M1-16c-2 lead's
+/// call 6; W 7.1): the weapon attack drops its optional verb (Push, Topple, Cleave). It is refused with
 /// <see cref="CommandError.InvalidOption"/> on any other ability, and on a weapon attack whose weapon, or for a bash
 /// whose shield, has no optional verb (unarmed and improvised included); on an optional verb that is off for this
 /// attack it changes nothing. The log writes it (<c>declineVerb</c>) only when true. <see cref="Cure"/> is the id of the
@@ -99,7 +99,7 @@ public sealed record EscapeCommand(UnitId Unit, Stats.Skill Skill) : Command;
 /// order, for an unknown unit (<see cref="CommandError.UnknownUnit"/>), out of combat
 /// (<see cref="CommandError.NotInCombat"/>), out of turn (<see cref="CommandError.NotYourTurn"/>) and for a unit that
 /// grapples no one (<see cref="CommandError.NotGrappling"/>). It costs nothing and ends the held unit's Grappled with
-/// <see cref="ConditionEndReason.Ended"/>; Grappling follows through its link.
+/// <see cref="Conditions.ConditionEndReason.Ended"/>; Grappling follows through its link.
 /// </summary>
 public sealed record ReleaseCommand(UnitId Unit) : Command;
 
@@ -221,11 +221,12 @@ public sealed record PickUpCommand(UnitId Unit, int Item) : Command;
 public sealed record DrinkCommand(UnitId Unit, int Item) : Command;
 
 /// <summary>
-/// The party takes a short rest (M1-18b; AB 15; DH 11.3): <see cref="Rests.Ticks"/> ticks of waiting, out of combat, then
-/// 1 supply is spent, each living party unit heals its Recovery plus the party's best Medicine bonus, and the <c>rest</c>
-/// pools refill (<see cref="RestCompleted"/>). When a fight begins, an enemy comes into view or a level-up is asked about
-/// (M1-21f) after any tick, the last included, the rest stops there with <see cref="RestInterrupted"/>: the ticks passed
-/// and what they did stay, and nothing is spent, healed or refilled. Refused as <see cref="Rests.Check"/> says, in order:
-/// <see cref="CommandError.InCombat"/>; <see cref="CommandError.HostileAware"/>; <see cref="CommandError.NoSupply"/>.
+/// The party takes a short rest (M1-18b; AB 15; DH 11.3): <see cref="Combat.Rests.Ticks"/> ticks of waiting, out of
+/// combat, then 1 supply is spent, each living party unit heals its Recovery plus the party's best Medicine bonus, and
+/// the <c>rest</c> pools refill (<see cref="RestCompleted"/>). When a fight begins, an enemy comes into view or a
+/// level-up is asked about (M1-21f) after any tick, the last included, the rest stops there with
+/// <see cref="RestInterrupted"/>: the ticks passed and what they did stay, and nothing is spent, healed or refilled.
+/// Refused as <see cref="Combat.Rests.Check"/> says, in order: <see cref="CommandError.InCombat"/>;
+/// <see cref="CommandError.HostileAware"/>; <see cref="CommandError.NoSupply"/>.
 /// </summary>
 public sealed record ShortRestCommand : Command;

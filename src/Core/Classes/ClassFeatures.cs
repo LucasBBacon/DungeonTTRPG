@@ -4,7 +4,6 @@ using System.Text.Json.Serialization;
 using Dungeon.Core.AbilityModel;
 using Dungeon.Core.Content;
 using Dungeon.Core.Items;
-using Dungeon.Core.Validation;
 using static Dungeon.Core.Content.ContentJson;
 
 namespace Dungeon.Core.ClassModel;

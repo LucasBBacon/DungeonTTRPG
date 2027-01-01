@@ -129,8 +129,9 @@ public static class Reactions
     /// calls 2, 9, 11 and 13; owner answer 10): the attacker is in the state and of another faction, the defender's
     /// reaction is unused this turn, no held effect sets <c>noReaction</c>, it has a Parry weapon it can use
     /// (<see cref="WeaponAttack.GuardVerb"/>), and Parry's filter does not keep it from answering the attacker
-    /// (<see cref="Filtered"/>: never a minion). Whether the roll is a close one is the caller's (<see cref="Window"/>'s
-    /// <c>melee</c>). Read by the window and, from Task 11, by the preview. Draws nothing.
+    /// (<see cref="Filtered(RulesContext, GameState, VerbDefinition, UnitId)"/>: never a minion). Whether the roll is a
+    /// close one is the caller's (<see cref="Window"/>'s <c>melee</c>). Read by the window and, from Task 11, by the
+    /// preview. Draws nothing.
     /// </summary>
     internal static bool ParryOffered(RulesContext rules, GameState s, UnitId defender, UnitId attacker)
     {
@@ -151,9 +152,10 @@ public static class Reactions
     /// 5 and 7; owner answer 10): the mover is in the state and of another faction, the holder's reaction is unused this
     /// turn, no held effect sets <c>noReaction</c>, the holder has a Receive weapon at their distance
     /// (<see cref="WeaponAttack.ReceiveWeapon"/>), and Receive's filter does not keep it from answering the mover
-    /// (<see cref="Filtered"/>: never a minion, so a minion never prompts and spends nothing). Whether the mover entered
-    /// the zone from outside, the sight test and the exemptions are <c>Threat.Receives</c>'s. Reads no policy and draws
-    /// nothing. Throws <see cref="ArgumentException"/> for a holder not in the state.
+    /// (<see cref="Filtered(RulesContext, GameState, VerbDefinition, UnitId)"/>: never a minion, so a minion never
+    /// prompts and spends nothing). Whether the mover entered the zone from outside, the sight test and the exemptions
+    /// are <c>Threat.Receives</c>'s. Reads no policy and draws nothing. Throws <see cref="ArgumentException"/> for a
+    /// holder not in the state.
     /// </summary>
     internal static bool ReceiveOffered(RulesContext rules, GameState s, UnitId holder, UnitId mover)
     {
@@ -275,17 +277,19 @@ public static class Reactions
     /// <see cref="GuardFires"/> with <see cref="WeaponAttack.ParryBonus"/>). An "ask me" Parry of a party unit stops the
     /// walk and is returned as <c>Ask</c> (<c>"verb.parry"</c>), the state and setup untouched, as an asked ward is; on a
     /// <see cref="WindowAttack.ReactionAttack"/>, or for a non-party unit, it is read as <c>ifItChangesOutcome</c> (lead's
-    /// call 22). Firing is the Parry take (<see cref="Take"/>) and closes the window. On a reaction attack (owner answer
-    /// 11, lead's call 16; AB 7.3) the walk ends there. Then tier 1's ability wards: the target's reactions with that
-    /// trigger and no pool, in ability-id order.
+    /// call 22). Firing is the Parry take
+    /// (<see cref="Take(RulesContext, GameState, UnitId, string, ReactionTrigger, ContestSetup)"/>) and closes the
+    /// window. On a reaction attack (owner answer 11, lead's call 16; AB 7.3) the walk ends there. Then tier 1's ability
+    /// wards: the target's reactions with that trigger and no pool, in ability-id order.
     /// </para>
     /// <para>
     /// Tier 2 (M1-17e Task 4; AR 10.3, 10.4): on an attack roll by a known attacker whose attack is not Pry's
     /// (<see cref="WindowAttack.Ac"/>; AR:1120, "Pry ignores Interpose", lead's call 4), the first candidate of
     /// <see cref="AllyCandidates"/> that fires by its mode (<see cref="GuardFires"/> with its bonus) is taken
-    /// (<see cref="Take"/> at <see cref="ReactionTrigger.AllyAttackRoll"/>, its reactor the ally) and closes the window. An
-    /// ally never asks. Then tier 3a: the target's reactions with that trigger that spend a pool, in ability-id order. An
-    /// own save walks tier 1's wards then tier 3a.
+    /// (<see cref="Take(RulesContext, GameState, UnitId, string, ReactionTrigger, ContestSetup)"/> at
+    /// <see cref="ReactionTrigger.AllyAttackRoll"/>, its reactor the ally) and closes the window. An ally never asks.
+    /// Then tier 3a: the target's reactions with that trigger that spend a pool, in ability-id order. An own save walks
+    /// tier 1's wards then tier 3a.
     /// </para>
     /// <para>
     /// <paramref name="after"/> is the candidate an "ask me" answer declined, and the resume cursor is derived from its
@@ -302,7 +306,8 @@ public static class Reactions
     /// untouched: the caller suspends the use on it. Otherwise it fires by its policy (<see cref="Mode"/>):
     /// <c>always</c>; <c>never</c> does not; <c>whilePoolAtLeastHalf</c> while the pool's current is at least
     /// <c>ceil(max / 2)</c>; <c>ifItChangesOutcome</c> when the bonus, judged on <paramref name="roll"/> already drawn,
-    /// turns a hit into a miss or a failed save into a success. Firing is <see cref="Take"/> and closes the window.
+    /// turns a hit into a miss or a failed save into a success. Firing is
+    /// <see cref="Take(RulesContext, GameState, UnitId, string, ReactionTrigger, ContestSetup)"/> and closes the window.
     /// </para>
     /// <para>
     /// The gear skip (M1-17f-2; owner answer OQ2 (b); AR 8.1 rule 6, AR 10.4 step 1): on an AC window

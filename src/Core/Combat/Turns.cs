@@ -393,11 +393,12 @@ public static class Turns
     /// (<see cref="TurnEnded"/>, then the unit's Momentum counted down (M1-20f), then the turn-end step), then
     /// <see cref="CombatState.Current"/> moves to the next slot
     /// with <see cref="CombatState.TurnVacated"/> set. It does not wrap: past the last slot, <see cref="CombatState.Current"/>
-    /// equals the order's length, and <see cref="ResumeIfVacated"/> wraps to slot 0 and round + 1. Between the two, no
-    /// unit holds the turn: <c>turnEnded</c> triggers find the ending unit in <see cref="TurnEnded.Unit"/>, still in the
-    /// state, and must not read <see cref="CombatState.CurrentUnit"/>. If the turn-end step ends the run, ends the fight or
-    /// vacates the turn itself, the result is left as the step made it. Throws <see cref="InvalidOperationException"/> out
-    /// of combat, on an ended run, or while the turn is vacated or the fight is held before round 1.
+    /// equals the order's length, and <see cref="ResumeIfVacated(RulesContext, GameState)"/> wraps to slot 0 and round +
+    /// 1. Between the two, no unit holds the turn: <c>turnEnded</c> triggers find the ending unit in
+    /// <see cref="TurnEnded.Unit"/>, still in the state, and must not read <see cref="CombatState.CurrentUnit"/>. If the
+    /// turn-end step ends the run, ends the fight or vacates the turn itself, the result is left as the step made it.
+    /// Throws <see cref="InvalidOperationException"/> out of combat, on an ended run, or while the turn is vacated or
+    /// the fight is held before round 1.
     /// </summary>
     public static (ImmutableArray<GameEvent> Events, GameState Next) EndTurn(RulesContext rules, GameState s)
     {

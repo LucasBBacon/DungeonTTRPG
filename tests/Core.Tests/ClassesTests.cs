@@ -1,6 +1,5 @@
 using Dungeon.Core.ClassModel;
 using Dungeon.Core.Combat;
-using Dungeon.Core.Content;
 using Dungeon.Core.Effects;
 using Xunit;
 

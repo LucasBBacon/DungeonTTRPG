@@ -3,7 +3,6 @@ using Dungeon.Core.ClassModel;
 using Dungeon.Core.Combat;
 using Dungeon.Core.Effects;
 using Dungeon.Core.Items;
-using Dungeon.Core.Stats;
 using Xunit;
 using static Dungeon.Core.Tests.MomentumKit;
 using static Dungeon.Core.Tests.PivotKit;

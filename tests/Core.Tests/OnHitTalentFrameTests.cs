@@ -1,7 +1,5 @@
 using Dungeon.Core.AbilityModel;
 using Dungeon.Core.Combat;
-using Dungeon.Core.Effects;
-using Dungeon.Core.Stats;
 using Xunit;
 using static Dungeon.Core.Tests.PivotKit;
 using static Dungeon.Core.Tests.TechniqueKit;

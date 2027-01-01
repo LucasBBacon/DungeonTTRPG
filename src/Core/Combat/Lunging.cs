@@ -11,7 +11,7 @@ using CoreConditions = Dungeon.Core.Conditions.Conditions;
 /// Lunging (M1-16e-4 lead's calls 15 to 20; owner answers 22 and 31; W 18.2): a free command that spends one use of the
 /// held Lunging item's pool and grants the turn holder <see cref="CombatState.Lunging"/>, a turn-scoped free move of
 /// <see cref="PropertyRules.LungingSquares"/> squares naming a target. The grant is reset at the holder's next turn start
-/// (<see cref="Turns.StartTurn"/>). Nothing here takes a tick or draws.
+/// (<see cref="Turns.StartTurn(RulesContext, GameState)"/>). Nothing here takes a tick or draws.
 /// </summary>
 internal static class Lunging
 {
@@ -153,8 +153,9 @@ internal static class Lunging
     /// <paramref name="user"/> holds the turn, <paramref name="target"/> is not the grant's target, and the grant's target
     /// is still in the state with HP above 0. A dead or departed target lifts the lock (answer 33a); a Hidden one does not
     /// (answer 33b), so the holder then has no legal weapon attack until the grant ends. False out of combat, and on a stale
-    /// grant between turns (<see cref="CombatState.HoldsTurn"/>). <see cref="AbilityUse"/>'s target check reads it for
-    /// declared weapon attacks only; a Cleave second, a reaction, a Shove and a grapple are never checked. Pure.
+    /// grant between turns (<see cref="CombatState.HoldsTurn"/>). <see cref="AbilityModel.AbilityUse"/>'s target check
+    /// reads it for declared weapon attacks only; a Cleave second, a reaction, a Shove and a grapple are never checked.
+    /// Pure.
     /// </summary>
     internal static bool LocksAttack(GameState s, UnitId user, UnitId target)
     {

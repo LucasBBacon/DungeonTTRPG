@@ -99,8 +99,8 @@ internal static class ItemFixtures
     /// <summary>
     /// Seeds <paramref name="s"/> with <paramref name="items"/> (ruling P2): one <see cref="ItemCreated"/> per entry, ids from
     /// <see cref="GameState.NextItemId"/> upward, origin <c>{Container, 1}</c>, <see cref="ItemInstance.StackMax"/> read from
-    /// the record and <see cref="ItemInstance.Spent"/> = StackMax − count, folded through <see cref="InventoryFold.Apply"/>.
-    /// Returns the seeded state and the events.
+    /// the record and <see cref="ItemInstance.Spent"/> = StackMax − count, folded through
+    /// <see cref="InventoryFold.Apply(GameState, GameEvent)"/>. Returns the seeded state and the events.
     /// </summary>
     public static (GameState State, ImmutableArray<GameEvent> Events) Seed(
         RulesContext rules, GameState s, params (string record, ItemLocation at, int count)[] items)

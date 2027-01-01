@@ -12,8 +12,9 @@ using Effects = Dungeon.Core.Effects.Effects;
 
 /// <summary>
 /// Condition instances (M1-12a plan calls 5 to 7): the core definitions every rules context holds, the one way an
-/// instance appears (<see cref="Insert"/>), the one way one ends (<see cref="End"/>) and the rules-aware read of an
-/// instance's condition part (<see cref="Read"/>). M1-12b puts the CO 9 pipeline in front of <see cref="Insert"/>.
+/// instance appears (<see cref="Insert"/>), the one way one ends
+/// (<see cref="End(RulesContext, GameState, long, ConditionEndReason)"/>) and the rules-aware read of an instance's
+/// condition part (<see cref="Read"/>). M1-12b puts the CO 9 pipeline in front of <see cref="Insert"/>.
 /// </summary>
 public static partial class Conditions
 {
@@ -32,8 +33,9 @@ public static partial class Conditions
     public const string SurprisedId = "cond.surprised";
 
     /// <summary>
-    /// Frightened's fixed id (CO 18.1; M1-14a plan call 1): when an instance ends in a fight, <see cref="End"/> records its
-    /// source in the holder's <see cref="Unit.FrightenedBy"/>, and Frighten's repeat rule reads that set.
+    /// Frightened's fixed id (CO 18.1; M1-14a plan call 1): when an instance ends in a fight,
+    /// <see cref="End(RulesContext, GameState, long, ConditionEndReason)"/> records its source in the holder's
+    /// <see cref="Unit.FrightenedBy"/>, and Frighten's repeat rule reads that set.
     /// </summary>
     public const string FrightenedId = "cond.frightened";
 
@@ -433,7 +435,8 @@ public static partial class Conditions
     /// condition instances in seq order:
     /// <list type="bullet">
     /// <item>an instance whose definition is flagged <c>combatStartEnds</c> ends with
-    /// <see cref="ConditionEndReason.CombatStart"/> through <see cref="End"/>; what it sustains ends with it, also with
+    /// <see cref="ConditionEndReason.CombatStart"/> through
+    /// <see cref="End(RulesContext, GameState, long, ConditionEndReason)"/>; what it sustains ends with it, also with
     /// <see cref="ConditionEndReason.CombatStart"/>, and no Steeled follows any of these ends (CO 7.2 excepts
     /// <c>combatStart</c>);</item>
     /// <item>an instance running on its record's out-of-combat terms (<see cref="ConditionState.OnOutOfCombatTerms"/>; an
@@ -446,10 +449,10 @@ public static partial class Conditions
     /// Then every unit's <see cref="Unit.HardTurnsLostThisFight"/> resets to 0 (CO 5.7), and its
     /// <see cref="Unit.FrightenedBy"/> and <see cref="Unit.Rallied"/> clear (M1-14a plan call 1), as do its
     /// <see cref="Unit.RoundMarks"/> (M1-16c-2 lead's call 2), <see cref="Unit.EmpowerMarks"/> (M1-20e) and <see cref="Unit.Momentum"/> (M1-20f). The messages are returned to
-    /// be held; combat start sorts them (<see cref="SortHeld"/>) and emits them after <see cref="CombatStarted"/>. Throws
-    /// <see cref="InvalidOperationException"/> as <see cref="Read"/> does, or when a switch would put a record's in-combat
-    /// duration that breaks the party-facing band on a party holder, or that rolls a repeat save on an instance with no
-    /// recorded difficulty: assertions, since <see cref="Insert"/> refuses both.
+    /// be held; combat start sorts them (<see cref="SortHeld(ImmutableArray{HeldEntry})"/>) and emits them after
+    /// <see cref="CombatStarted"/>. Throws <see cref="InvalidOperationException"/> as <see cref="Read"/> does, or when a
+    /// switch would put a record's in-combat duration that breaks the party-facing band on a party holder, or that rolls
+    /// a repeat save on an instance with no recorded difficulty: assertions, since <see cref="Insert"/> refuses both.
     /// </summary>
     internal static (ImmutableArray<GameEvent> Held, GameState Next) CombatStart(RulesContext rules, GameState s)
     {

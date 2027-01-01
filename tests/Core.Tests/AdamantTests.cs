@@ -1,5 +1,4 @@
 using Dungeon.Core.AbilityModel;
-using Dungeon.Core.Combat;
 using Dungeon.Core.Items;
 using Dungeon.Core.Content;
 using Dungeon.Core.Effects;

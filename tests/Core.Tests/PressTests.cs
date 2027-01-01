@@ -1,6 +1,5 @@
 using Dungeon.Core.AbilityModel;
 using Dungeon.Core.Combat;
-using Dungeon.Core.Stats;
 using Xunit;
 using static Dungeon.Core.Tests.TechniqueKit;
 using static Dungeon.Core.Tests.WeaponFixtures;

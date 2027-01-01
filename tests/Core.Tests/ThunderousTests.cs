@@ -15,11 +15,12 @@ using Conditions = Dungeon.Core.Conditions.Conditions;
 /// M1-16e-3 Task 7 (lead's calls 10, 13-15 and 17; owner answer 20; Critic S8, S11, N9; Review Focus 2 and 3): a taken
 /// Thunderous pushes the target 2 squares at W 7.5 step 10, in W 7.2 order with the record's parts and Push's verb part
 /// (one plan, cut to 3), reserves the target's step-9 save slot (no Topple), and at step 11 the target makes one
-/// Fortitude save against the user's <c>abilityDifficulty</c> or is Dazed (<see cref="ConditionEntry.AbilityUse"/>); a
-/// passed save still pushes. On a reaction it is skipped whole. Unless a row says otherwise the level-1 hero H (1, Str
-/// 2) at (0,1) holds <see cref="ChargeFixtures.ThunderousWarhammer"/> in its main hand and attacks the exposed, Frail
-/// tough foe F (2) at (1,1) on its own turn, on an open map, seeded to a hit, and takes Thunderous. Every pin's positive
-/// control is <see cref="Thunderous_and_Push_sum_to_3"/> unless named.
+/// Fortitude save against the user's <c>abilityDifficulty</c> or is Dazed
+/// (<see cref="Dungeon.Core.Conditions.ConditionEntry.AbilityUse"/>); a passed save still pushes. On a reaction it is
+/// skipped whole. Unless a row says otherwise the level-1 hero H (1, Str 2) at (0,1) holds
+/// <see cref="ChargeFixtures.ThunderousWarhammer"/> in its main hand and attacks the exposed, Frail tough foe F (2) at
+/// (1,1) on its own turn, on an open map, seeded to a hit, and takes Thunderous. Every pin's positive control is
+/// <see cref="Thunderous_and_Push_sum_to_3"/> unless named.
 /// </summary>
 public class ThunderousTests
 {

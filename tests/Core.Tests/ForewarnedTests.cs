@@ -3,7 +3,6 @@ using Dungeon.Core.Combat;
 using Dungeon.Core.Conditions;
 using Dungeon.Core.Effects;
 using Dungeon.Core.Items;
-using Dungeon.Core.Stats;
 using Xunit;
 
 namespace Dungeon.Core.Tests;

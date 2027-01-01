@@ -18,9 +18,10 @@ using Effects = Dungeon.Core.Effects.Effects;
 /// M1-16c-2 Task 6 (W 7.1 :661, W 7.2 rules 1-3, W 7.5 step 9, W 19 :1943-1945; RM N2; owner answer 6; lead's call 12):
 /// on a mace or greatclub hit whose verb is on and not declined, a target that still stands, is not Prone and holds no
 /// live Topple round mark (from any attacker) is marked, then makes a Fortitude save against the wielder's
-/// <c>abilityDifficulty</c> or falls Prone (<see cref="ConditionEntry"/> Verb). The attack's <see cref="VerbFired"/> is
-/// Applied or Resisted, at step 15. The hero (1, Strength 2) at (0,1) with a mace; the exposed tough foe (2) at (1,1);
-/// an ally (3, Strength 2, a mace) at (1,0) when asked. In a fight on the hero's turn unless calm.
+/// <c>abilityDifficulty</c> or falls Prone (<see cref="Dungeon.Core.Conditions.ConditionEntry"/> Verb). The attack's
+/// <see cref="VerbFired"/> is Applied or Resisted, at step 15. The hero (1, Strength 2) at (0,1) with a mace; the
+/// exposed tough foe (2) at (1,1); an ally (3, Strength 2, a mace) at (1,0) when asked. In a fight on the hero's turn
+/// unless calm.
 /// </summary>
 public class ToppleTests
 {

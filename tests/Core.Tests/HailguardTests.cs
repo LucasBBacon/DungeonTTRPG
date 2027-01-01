@@ -1,9 +1,7 @@
 using Dungeon.Core.AbilityModel;
-using Dungeon.Core.Combat;
 using Dungeon.Core.Conditions;
 using Dungeon.Core.Effects;
 using Dungeon.Core.Items;
-using Dungeon.Core.Stats;
 using Xunit;
 using static Dungeon.Core.Tests.ContestKit;
 

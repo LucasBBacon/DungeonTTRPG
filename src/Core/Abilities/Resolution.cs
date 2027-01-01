@@ -180,12 +180,13 @@ internal static class Resolution
     /// <summary>
     /// Answers the pending <see cref="DecisionKind.Reaction"/> decision and takes up the suspended use in
     /// <see cref="GameState.Resolution"/> (plan call 12). The decision and the frame are cleared. Taking fires the asked
-    /// candidate (<see cref="Reactions.Take"/>, then <see cref="ReactionTaken"/>); declining walks on to the candidates
-    /// after it in the window's tiers (<see cref="Reactions.Window"/>: the resume cursor is derived from the asked
-    /// candidate's pool, M1-17e Task 1), which may fire one automatically or ask again (a new decision and frame, and
-    /// <see cref="DecisionRequested"/> last). Nothing is drawn before the window closes: the roll is the frame's. Then the
-    /// target's roll event, its damage and effects, the remaining targets and <see cref="AbilityResolved"/> follow as in
-    /// <see cref="Use"/>. The caller raises <see cref="DecisionResolved"/> first.
+    /// candidate (<see cref="Reactions.Take(RulesContext, GameState, UnitId, string, ReactionTrigger, ContestSetup)"/>,
+    /// then <see cref="ReactionTaken"/>); declining walks on to the candidates after it in the window's tiers
+    /// (<see cref="Reactions.Window"/>: the resume cursor is derived from the asked candidate's pool, M1-17e Task 1),
+    /// which may fire one automatically or ask again (a new decision and frame, and <see cref="DecisionRequested"/>
+    /// last). Nothing is drawn before the window closes: the roll is the frame's. Then the target's roll event, its
+    /// damage and effects, the remaining targets and <see cref="AbilityResolved"/> follow as in <see cref="Use"/>. The
+    /// caller raises <see cref="DecisionResolved"/> first.
     /// <para>
     /// Loading checks the frame's structure only. The rules-dependent part is checked here, and a mismatch throws
     /// <see cref="InvalidOperationException"/>: the ability and the candidate are known, the candidate is a reaction with
@@ -196,9 +197,11 @@ internal static class Resolution
     /// An asked Parry (M1-16d-1 lead's calls 2 and 22: the candidate <c>"verb.parry"</c>, not an ability) is accepted only
     /// on a weapon attack's frame (an attack mode held) of an attack roll, while the reactor still has a usable Parry
     /// weapon (<see cref="WeaponAttack.GuardVerb"/>), or <see cref="InvalidOperationException"/> for either answer.
-    /// Taking it is the Parry take (<see cref="Reactions.Take"/>: +2 to the target, the reaction spent) and raises
-    /// <see cref="ReactionTaken"/> with <c>"verb.parry"</c>; declining walks the reactor's tier-1 ability wards from their
-    /// start, then the later tiers (Parry is never offered again in the same window), which may fire one or ask again.
+    /// Taking it is the Parry take
+    /// (<see cref="Reactions.Take(RulesContext, GameState, UnitId, string, ReactionTrigger, ContestSetup)"/>: +2 to the
+    /// target, the reaction spent) and raises <see cref="ReactionTaken"/> with <c>"verb.parry"</c>; declining walks the
+    /// reactor's tier-1 ability wards from their start, then the later tiers (Parry is never offered again in the same
+    /// window), which may fire one or ask again.
     /// </para>
     /// <para>
     /// A weapon attack (M1-16b-2 Task 15; plan calls 17 and 21) resumes in <c>DecideWeapon</c>: the plan is built again
@@ -1171,10 +1174,12 @@ internal static class Resolution
         ability.Resolve is SaveResolve ? Effects.Number(rules, s, user, "abilityDifficulty") : 0;
 
     /// <summary>
-    /// The contest <paramref name="target"/> meets: <see cref="Contests.PrepareAttack"/> for an attack,
-    /// <see cref="Contests.PrepareSave"/> against <paramref name="difficulty"/> for a save, <see cref="SkillSetup"/> for a
-    /// skill contest of scope <see cref="SkillScope.Target"/> against <paramref name="target"/> or of scope
-    /// <see cref="SkillScope.Hide"/> against no unit (M1-14a plan calls 3 and 5), null with no <c>resolve</c>. A Search
+    /// The contest <paramref name="target"/> meets:
+    /// <see cref="Contests.PrepareAttack(RulesContext, GameState, UnitId, UnitId, AttackSpec)"/> for an attack,
+    /// <see cref="Contests.PrepareSave(RulesContext, GameState, UnitId, Save, long)"/> against
+    /// <paramref name="difficulty"/> for a save, <see cref="SkillSetup"/> for a skill contest of scope
+    /// <see cref="SkillScope.Target"/> against <paramref name="target"/> or of scope <see cref="SkillScope.Hide"/>
+    /// against no unit (M1-14a plan calls 3 and 5), null with no <c>resolve</c>. A Search
     /// (<see cref="SkillScope.Search"/>) has no one setup, so it is null too: resolution rolls once per hidden enemy in
     /// sight (<see cref="Searched"/>) and the preview shows no chance. Resolution and the preview (plan call 14) both
     /// build their setups here. A weapon attack is never prepared here (M1-16b-2 plan call 24): <c>WeaponAttack.Plan</c>
@@ -1209,7 +1214,8 @@ internal static class Resolution
     /// <see cref="SkillScope.Hide"/>, with <paramref name="against"/> null, the highest such number (its
     /// <c>passivePerception</c>) among living units of another faction from the user (order-free), or 0 when there is none
     /// (unreachable in a fight, which ends when a side is gone; no throw). The mode folds the user's <c>skillCheck</c> and the skill's own roll
-    /// target once, through the <c>extraDisadvantage</c> overload of <see cref="Effects.RollModeOf(RulesContext, GameState, System.Collections.Generic.IEnumerable{ValueTuple{UnitId, string, UnitId?}}, bool)"/>.
+    /// target once, through the <c>extraDisadvantage</c> overload of
+    /// <see cref="Effects.RollModeOf(RulesContext, GameState, System.Collections.Generic.IEnumerable{ValueTuple{UnitId, string, UnitId?}}, bool, bool)"/>.
     /// <paramref name="ability"/> is read for Frighten's repeat rule (CO 18.1): when its effects include
     /// <c>cond.frightened</c> and <paramref name="user"/> is in <paramref name="against"/>'s
     /// <see cref="Unit.FrightenedBy"/>, the flag is set, so the roll has disadvantage unless an advantage cancels it; and

@@ -109,8 +109,8 @@ public readonly record struct AcAttack(bool Pry)
 /// <paramref name="Id"/> is its source (<see cref="ArmourVerbIds.Supple"/> for Supple and for Ghost Step, M1-17f-2 lead's
 /// call 6; <see cref="PropertyRules.ForewarnedId"/>; <see cref="PropertyRules.HailguardId"/>), <paramref name="Instance"/>
 /// the item instance whose charge it spends (Hailguard's shield only; null otherwise) and <paramref name="From"/> the
-/// mode before the gear. The plan's mode with it is its <c>Setup.Mode</c>. Derived per plan (<see cref="GearRollMode"/>),
-/// never stored.
+/// mode before the gear. The plan's mode with it is its <c>Setup.Mode</c>. Derived per plan
+/// (<see cref="Armour.GearRollMode"/>), never stored.
 /// </summary>
 internal readonly record struct GearMode(string Id, int? Instance, RollMode From);
 

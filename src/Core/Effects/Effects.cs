@@ -10,8 +10,9 @@ namespace Dungeon.Core.Effects;
 /// <summary>
 /// The fold queries over a state's active effects, and adding and removing instances. Nothing derived is stored: each
 /// number is folded on demand from its base and the holder's instances (SM 6, 9). The folds are pure and make no draws,
-/// so the display's "what would +1 change?" is the same fold on a hypothetical state from <see cref="Apply"/>. They read
-/// the instances whose holder is the unit, in seq order, so the order of <see cref="GameState.Effects"/> never matters.
+/// so the display's "what would +1 change?" is the same fold on a hypothetical state from
+/// <see cref="Apply(GameState, string, UnitId, EffectSource)"/>. They read the instances whose holder is the unit, in
+/// seq order, so the order of <see cref="GameState.Effects"/> never matters.
 /// </summary>
 public static class Effects
 {

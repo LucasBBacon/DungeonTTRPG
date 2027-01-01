@@ -1,4 +1,3 @@
-using System;
 using Dungeon.Core.Stats;
 using Xunit;
 

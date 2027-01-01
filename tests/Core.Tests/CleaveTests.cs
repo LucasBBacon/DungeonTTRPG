@@ -13,7 +13,6 @@ namespace Dungeon.Core.Tests;
 // The class shares its name with its namespace, so name it explicitly inside this namespace.
 using Conditions = Dungeon.Core.Conditions.Conditions;
 using ConditionInsert = Dungeon.Core.Conditions.ConditionInsert;
-using Effects = Dungeon.Core.Effects.Effects;
 
 /// <summary>
 /// M1-16c-2 Task 10 (W 7.1 :662, W 7.5 step 12, W 7.6 :969-972, W 19 :1946-1948; owner answers 3 and 4; lead's call 7):

@@ -6,7 +6,8 @@ namespace Dungeon.Core.Tests;
 
 /// <summary>
 /// Item instances, their locations and the inventory fields of the run state (M1-15a Task 2, plan call 2), and the
-/// structural check a save load applies to them (<see cref="GameState.CheckItems"/>).
+/// structural check a save load applies to them
+/// (<see cref="GameState.CheckItems(GridMap, ImmutableArray{Unit}, ImmutableArray{ItemInstance}, int, int, int)"/>).
 /// </summary>
 public class ItemModelTests
 {

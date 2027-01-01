@@ -2,7 +2,6 @@ using System.Collections.Immutable;
 using System.Globalization;
 using Dungeon.Core.AbilityModel;
 using Dungeon.Core.Combat;
-using Dungeon.Core.Content;
 using Dungeon.Core.Damage;
 using Dungeon.Core.Effects;
 using Dungeon.Core.Stats;

@@ -847,7 +847,7 @@ public static class Snapshot
     /// An item instance (M1-15a plan call 3): its id, record, location, the stack size in force at its creation, the stack
     /// pool's spent count, the property pools' spent counts (<c>pools</c>, M1-16e-3), whether the party has ever held it,
     /// and its origin. Its structure is checked by
-    /// <see cref="GameState.CheckItems"/>.
+    /// <see cref="GameState.CheckItems(GridMap, ImmutableArray{Unit}, ImmutableArray{ItemInstance}, int, int, int)"/>.
     /// </summary>
     private sealed class ItemDto
     {

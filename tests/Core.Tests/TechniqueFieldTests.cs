@@ -4,7 +4,6 @@ using Dungeon.Core.Combat;
 using Dungeon.Core.Content;
 using Dungeon.Core.Damage;
 using Dungeon.Core.Effects;
-using Dungeon.Core.Stats;
 using Xunit;
 
 namespace Dungeon.Core.Tests;
