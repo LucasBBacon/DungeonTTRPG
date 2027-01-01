@@ -28,6 +28,11 @@
    "forcedMovement": [{"kind": "push", "squares": 1, "verbSourced": false}], "combatOnly": true},
   {"id": "act.shove_prone", "kind": "atWill", "cost": "attack", "target": {"shape": "single", "range": 1},
    "resolve": {"skill": "athletics", "against": "fortitude", "sizeRule": true}, "effects": ["cond.prone"], "combatOnly": true},
+  {"id": "atk.huntsman_maul", "kind": "atWill", "cost": "attack", "target": {"shape": "single"}, "weaponAttack": true, "ability": "strength", "combatOnly": true},
+  {"id": "atk.poacher_knife", "kind": "atWill", "cost": "attack", "target": {"shape": "single"}, "weaponAttack": true, "ability": "strength", "combatOnly": true},
+  {"id": "atk.poacher_sling", "kind": "atWill", "cost": "attack", "target": {"shape": "single"}, "weaponAttack": true, "ability": "dexterity", "combatOnly": true},
+  {"id": "natural.bite", "kind": "atWill", "cost": "attack", "target": {"shape": "single"}, "weaponAttack": true, "ability": "strength", "combatOnly": true},
+  {"id": "natural.claw", "kind": "atWill", "cost": "attack", "target": {"shape": "single"}, "weaponAttack": true, "ability": "strength", "effects": [{"condition": "cond.bleeding", "value": 1}], "combatOnly": true},
   {"id": "react.interpose", "kind": "reaction", "cost": "reaction", "reaction": {"trigger": "allyAttackRoll", "bonus": 2, "policy": {"kind": "ifItChangesOutcome"}}},
   {"id": "react.opportunity", "kind": "reaction", "cost": "reaction", "weaponAttack": true, "reaction": {"trigger": "leaveZone", "bonus": 0, "policy": {"kind": "always"}}}
 ]}

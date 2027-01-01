@@ -7,10 +7,10 @@ namespace Dungeon.Core.Content;
 public static class ContentHashes
 {
     /// <summary><c>manifestHash</c>: every record's rules fields.</summary>
-    public const string Manifest = "b6cc79f23c9960c0483c1eac8dbef1f24c6084341d49fdeeedd963d705ab7b33";
+    public const string Manifest = "ec84ef6285d95a13db7a976b17305506fa18c55133f7b0b6687e6e13b4c127d6";
 
     /// <summary><c>displayHash</c>: the display-tagged fields.</summary>
-    public const string Display = "c9dc3d4354e8429b00595c04463254dd9b2d3c3ec04f1e9b0b90bf5b3a344c05";
+    public const string Display = "dd5b394073815344b375b729f43006929c41ee85a9fba48fb8b943a35588b1dc";
 
     /// <summary><c>genContentHash</c>: the subset of the manifest that generation reads.</summary>
     public const string GenContent = "ea58925c3c2b46759f5ec13289148bfc1dc47f3561c67b97067a7371fc03503c";

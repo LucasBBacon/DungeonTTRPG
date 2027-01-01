@@ -136,7 +136,7 @@ public class ClassCheckTests
         if (fails)
         {
             Fails(
-                new MissingRestDefensiveToolCheck(), Abilities, "$.abilities[24].heal.permille",
+                new MissingRestDefensiveToolCheck(), Abilities, "$.abilities[29].heal.permille",
                 $"heals {permille} permille of Recovery; the limit for \"feature.test.patch_up\" is 500", edits);
         }
         else
@@ -252,9 +252,9 @@ public class ClassCheckTests
     // The cost counts at every built level from the link's on, and an empty pool is reported once, as empty.
     [Theory]
     [InlineData("[2, 2, 2]", 1, null, null)]
-    [InlineData("[2, 1, 2]", 1, "$.abilities[24].pool.count", "holds 1 at level 2")]
-    [InlineData("[2, 2, 1]", 1, "$.abilities[24].pool.count", "holds 1 at level 3")]
-    [InlineData("[1, 2, 2]", 1, "$.abilities[24].pool.count", "holds 1 at level 1")]
+    [InlineData("[2, 1, 2]", 1, "$.abilities[29].pool.count", "holds 1 at level 2")]
+    [InlineData("[2, 2, 1]", 1, "$.abilities[29].pool.count", "holds 1 at level 3")]
+    [InlineData("[1, 2, 2]", 1, "$.abilities[29].pool.count", "holds 1 at level 1")]
     [InlineData("[1, 2, 2]", 2, null, null)]
     [InlineData("[2, 0, 2]", 1, "$.classes[0].pools[2]", "holds 0 at level 2")]
     public void A_cost_is_held_to_its_pool_from_the_links_level(string max, int level, string? field, string? says)
@@ -277,7 +277,7 @@ public class ClassCheckTests
     [InlineData(2, 0)]
     public void An_options_cost_is_held_from_its_rank(int level, int failures) =>
         Assert.Equal(
-            Enumerable.Repeat("$.abilities[24].pool.count", failures),
+            Enumerable.Repeat("$.abilities[29].pool.count", failures),
             new ClassPoolsCheck().Run(ItemFixtures.RepositoryWith(
                 [
                     Append(Abilities, "  {\"id\": \"ability.test.big\", \"kind\": \"limited\", \"cost\": \"onHit\", \"pool\": {\"id\": \"pool.techniques\", \"count\": 2}}"),
