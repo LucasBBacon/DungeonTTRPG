@@ -4,6 +4,7 @@ using Dungeon.Core.ClassModel;
 using Dungeon.Core.Conditions;
 using Dungeon.Core.Effects;
 using Dungeon.Core.Items;
+using Dungeon.Core.MonsterModel;
 using Dungeon.Core.Validation;
 
 namespace Dungeon.Core.Content;
@@ -71,6 +72,7 @@ public static class ContentKinds
             new PropertiesKind(),
             new VerbsKind(),
             new WeaponsKind(),
+            new MonsterTuningKind(),
             new GreyedReasonKind(),
             new NameListKind(),
             new RetiredNamesKind(),

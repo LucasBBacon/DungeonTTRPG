@@ -73,10 +73,11 @@ public class ContentHashTests
     }
 
     [Fact]
-    public void Exactly_the_stream_registry_is_read_by_generation()
+    public void Exactly_these_files_are_read_by_generation()
     {
-        // Plan call 9: genContentHash covers registry/streams.json and nothing else.
-        Assert.Equal(["registry/streams.json"], ContentKinds.All.Where(k => k.ReadByGeneration).Select(k => k.FileName));
+        // Plan call 9 of M1-05: genContentHash covers what generation reads: the stream registry and, since M1-22a, the monster
+        // tuning (OD-26), which no generation stage reads before M1-31.
+        Assert.Equal(["monsters/tuning.json", "registry/streams.json"], ContentKinds.All.Where(k => k.ReadByGeneration).Select(k => k.FileName));
 
         // So a rules edit anywhere else leaves genContentHash unchanged...
         Assert.Equal(ContentHashing.Compute(Fixture()).GenContent, ContentHashing.Compute(Fixture(owner: "RS")).GenContent);
