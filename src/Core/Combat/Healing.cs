@@ -16,7 +16,8 @@ public sealed record HealResult(HealOutcome Outcome, ImmutableArray<GameEvent> E
 /// <summary>
 /// HP gain with its consequences (M1-13a plan call 11), mirroring <see cref="Harm"/>: every heal goes through
 /// <see cref="Gain"/>, so that it is reported and the <c>heal</c> cures (Bleeding's in-fight end, CO 18) follow. A
-/// level-up's HP gets the same cure without <see cref="Gain"/>, because it is not a heal (DH 7.4; M1-21).
+/// level-up's HP goes through <see cref="RaiseLevel"/>, which applies the same cure and reports no heal, because it is
+/// not one (DH 7.4; M1-21f).
 /// <see cref="HitPoints.Heal"/> stays a library call with none.
 /// </summary>
 public static class Healing
@@ -52,6 +53,26 @@ public static class Healing
 
         var (events, cured) = Cures.Apply(rules, next, unit, HealCure);
         return (new HealResult(outcome, [applied, .. events]), cured);
+    }
+
+    /// <summary>
+    /// Raises <paramref name="unit"/> to <paramref name="level"/> (<see cref="HitPoints.RaiseLevel"/>, whose exceptions it
+    /// throws) and, when its HP rose, ends its <c>heal</c>-cured instances (<see cref="Cures.Apply"/>). Returns the HP
+    /// gained and the cure's events; there is no <see cref="HealApplied"/>, because a level-up is not a heal (DH 7.4;
+    /// M1-21f). A level that gives no HP cures nothing.
+    /// </summary>
+    internal static (int Gained, ImmutableArray<GameEvent> Events, GameState Next) RaiseLevel(
+        RulesContext rules, GameState s, UnitId unit, int level)
+    {
+        var next = HitPoints.RaiseLevel(rules, s, unit, level);
+        int gained = HitPoints.Find(next, unit).Hp - HitPoints.Find(s, unit).Hp;
+        if (gained <= 0)
+        {
+            return (gained, [], next);
+        }
+
+        var (events, cured) = Cures.Apply(rules, next, unit, HealCure);
+        return (gained, events, cured);
     }
 
     /// <summary>

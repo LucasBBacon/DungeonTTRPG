@@ -1,4 +1,5 @@
 using System;
+using Dungeon.Core.ClassModel;
 using Dungeon.Core.Effects;
 
 namespace Dungeon.Core.Stats;
@@ -95,9 +96,10 @@ public static class HitPoints
     /// Δ = maximum after − maximum before, both folded with the unit's current effects. Should Δ ever be negative (no
     /// HP rule lowers the maximum on a level-up), the change only clamps current HP, as every other change to the
     /// maximum does. Spent counts and the turn budget are left alone (AB 6.2: "A level-up never refills anything").
-    /// The same level is allowed and changes nothing. Throws <see cref="ArgumentOutOfRangeException"/> for a level
-    /// outside <see cref="UnitStats.MinLevel"/> to <see cref="UnitStats.MaxLevel"/> or below the unit's level, and
-    /// <see cref="ArgumentException"/> for an unknown unit.
+    /// The same level is allowed and changes nothing. It ends no condition: <see cref="Combat.Healing.RaiseLevel"/> adds
+    /// the cure. Throws <see cref="ArgumentOutOfRangeException"/> for a level outside <see cref="UnitStats.MinLevel"/> to
+    /// <see cref="UnitStats.MaxLevel"/>, below the unit's level, or above <see cref="ClassLevels.Built"/> for a unit with
+    /// a class (M1-21f), and <see cref="ArgumentException"/> for an unknown unit.
     /// </summary>
     public static GameState RaiseLevel(RulesContext rules, GameState s, UnitId target, int newLevel)
     {
@@ -114,6 +116,12 @@ public static class HitPoints
         {
             throw new ArgumentOutOfRangeException(
                 nameof(newLevel), newLevel, $"Unit {target.Value} is level {unit.Stats.Level}; a level-up never lowers it.");
+        }
+
+        if (unit.Class is not null && newLevel > ClassLevels.Built)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(newLevel), newLevel, $"Unit {target.Value} has a class; the built class levels end at {ClassLevels.Built}.");
         }
 
         long before = Max(rules, s, target);
