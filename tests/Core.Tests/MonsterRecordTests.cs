@@ -12,7 +12,10 @@ using static Dungeon.Core.Tests.ClassRecordKit;
 
 namespace Dungeon.Core.Tests;
 
-/// <summary>M1-22a Tasks 3 and 4: the monster records (<c>monsters/monsters.json</c>; ENM 5.1, 19.1): what they hold, and what the file refuses.</summary>
+/// <summary>
+/// M1-22a Tasks 3 and 4: the monster records (<c>monsters/monsters.json</c>; ENM 5.1, 19.1): what they hold, and what the file
+/// refuses.
+/// </summary>
 public class MonsterRecordTests
 {
     private const string File = MonstersKind.File;
@@ -161,6 +164,7 @@ public class MonsterRecordTests
     [InlineData("\"hp\": 14", "\"hp\": 0", "monsters[1].hp", "at least 1")]
     [InlineData("\"hp\": 14", "\"hp\": 10001", "monsters[1].hp", "at most 10000")]
     [InlineData("\"hp\": 1,", "\"hp\": 2,", "monsters[3].hp", "a minion has 1 HP")]
+    [InlineData("\"hp\": 1,", "\"hp\": 0,", "monsters[3].hp", "a minion has 1 HP, not 0")]
     [InlineData("\"trainedSave\": \"will\"", "\"trainedSave\": \"mind\"", "monsters[0].trainedSave", "unknown Save")]
     [InlineData("[\"perception\"]", "[\"lore\"]", "monsters[2].skills[0]", "not trained in lore")]
     [InlineData("[\"perception\"]", "[\"perception\", \"perception\"]", "monsters[2].skills[1]", "appears twice")]
@@ -176,6 +180,7 @@ public class MonsterRecordTests
     [InlineData("\"behaviour\": \"mob\", \"morale\": \"skittish\"", "\"behaviour\": \"mob\", \"morale\": \"brave\"", "monsters[3].morale", "unknown MonsterMorale")]
     [InlineData("\"behaviour\": \"kiter\", \"morale\": \"normal\", \"themes\": [\"theme.kennel_wood\"]", "\"behaviour\": \"kiter\", \"morale\": \"normal\", \"themes\": []", "monsters[2].themes", "the list is empty")]
     [InlineData("\"behaviour\": \"kiter\", \"morale\": \"normal\", \"themes\": [\"theme.kennel_wood\"]", "\"behaviour\": \"kiter\", \"morale\": \"normal\", \"themes\": [\"theme.warren\"]", "monsters[2].themes[0]", "unknown theme \"theme.warren\"")]
+    [InlineData("\"behaviour\": \"kiter\", \"morale\": \"normal\", \"themes\": [\"theme.kennel_wood\"]", "\"behaviour\": \"kiter\", \"morale\": \"normal\", \"themes\": [\"theme.kennel_wood\", \"theme.kennel_wood\"]", "monsters[2].themes[1]", "appears twice")]
     [InlineData("\"behaviour\": \"mob\", \"morale\": \"skittish\", \"themes\": [\"theme.kennel_wood\"], \"family\": \"hound\"", "\"behaviour\": \"mob\", \"morale\": \"skittish\", \"themes\": [\"theme.kennel_wood\"], \"family\": \"cat\"", "monsters[3].family", "unknown family \"cat\"")]
     public void Shape_refusals(string from, string to, string field, string says) =>
         RefusedSaying(File, "$." + field, says, Swap(File, from, to));
@@ -207,6 +212,40 @@ public class MonsterRecordTests
     [InlineData("\"mainHand\": \"item.weapon.sling\"", "\"mainHand\": \"sling\"", "monsters[2].loadout.mainHand", "does not start with \"item.\"")]
     public void Attack_and_loadout_refusals(string from, string to, string field, string says) =>
         RefusedSaying(File, "$." + field, says, Swap(File, from, to));
+
+    /// <summary>A weapon attack needs a weapon in hand, so an unarmed monster has none: the Mastiff with the Huntsman's maul.</summary>
+    [Theory]
+    [InlineData("mainHand")]
+    [InlineData("spare")]
+    public void A_weapon_attack_of_an_unarmed_monster_is_refused(string item) =>
+        RefusedSaying(
+            File, "$.monsters[1].attacks[1].item", $"the monster has no {item} weapon in its loadout.",
+            Swap(File, Claw, Claw + $", {{\"ability\": \"atk.huntsman_maul\", \"item\": \"{item}\", \"flat\": 2}}"),
+            Swap(File, "[\"natural.claw\", \"act.shove\", \"act.shove_prone\"]", "[\"natural.claw\", \"atk.huntsman_maul\"]"));
+
+    /// <summary>The longest natural reach is the <c>reachMax</c> that <c>items/weapons.json</c> holds, as every weapon's is.</summary>
+    [Fact]
+    public void A_natural_reach_is_bounded_by_the_loaded_weapon_tuning()
+    {
+        RefusedSaying(File, "$.monsters[1].attacks[0].natural.reach", "the reach is 3; it is 1 to 2.", ReachMax(2), ClawReach(3));
+        var claw = ItemFixtures.RepositoryWith(ReachMax(4), ClawReach(4)).Find<MonsterDefinition>("monster.kennel_mastiff")!.Attacks[0];
+        Assert.Equal(4, claw.Natural!.Reach);
+
+        static (string, Func<string, string>) ReachMax(int max) => Swap(WeaponsKind.File, "\"reachMax\": 3", $"\"reachMax\": {max}");
+        static (string, Func<string, string>) ClawReach(int reach) =>
+            Swap(File, Claw, Claw.Replace("\"reach\": 1", $"\"reach\": {reach}", StringComparison.Ordinal));
+    }
+
+    /// <summary>The highest value of each bound loads: 10000 HP, a flat of 1000 and a natural reach of 3.</summary>
+    [Fact]
+    public void The_highest_legal_values_load()
+    {
+        var m = ItemFixtures.RepositoryWith(
+            Swap(File, "\"hp\": 14", "\"hp\": 10000"),
+            Swap(File, Claw, "{\"ability\": \"natural.claw\", \"natural\": {\"type\": \"slashing\", \"reach\": 3}, \"flat\": 1000}"))
+            .Find<MonsterDefinition>("monster.kennel_mastiff")!;
+        Assert.Equal((10_000, 1000, 3), (m.Hp, m.Attacks[0].Flat, m.Attacks[0].Natural!.Reach));
+    }
 
     /// <summary>A field or a value of the design that nothing reads yet is refused by name, whatever it holds, with its step.</summary>
     [Theory]
@@ -293,6 +332,14 @@ public class MonsterRecordTests
     {
         var m = ItemFixtures.RepositoryWith(Swap(File, "[\"perception\"]", "[\"perception\", \"stealth\"]")).Find<MonsterDefinition>("monster.poacher")!;
         Assert.Equal<Skill>([Skill.Stealth, Skill.Perception], m.Skills);
+    }
+
+    // ENM 5.1's list of a monster's skills; the records and the test above have the other three.
+    [Fact]
+    public void A_monster_may_be_trained_in_Acrobatics_and_Intimidation()
+    {
+        var m = ItemFixtures.RepositoryWith(Swap(File, "[\"perception\"]", "[\"acrobatics\", \"intimidation\"]")).Find<MonsterDefinition>("monster.poacher")!;
+        Assert.Equal<Skill>([Skill.Acrobatics, Skill.Intimidation], m.Skills);
     }
 
     // --- The bytes, the kind and the rules ---

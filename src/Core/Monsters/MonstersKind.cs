@@ -17,12 +17,13 @@ namespace Dungeon.Core.MonsterModel;
 /// <summary>
 /// The monster records, <c>monsters/monsters.json</c> (ENM 5.1, 19.1). <c>speed</c> is 6 and <c>size</c> medium when absent, an
 /// absent ability is 0, and <c>armour</c>, <c>reaction</c> and <c>family</c> may be absent. An armed monster has a
-/// <c>loadout</c> and an unarmed one has none. Every other key is required, and no other is allowed. A record is read in the order of its type, but with its gear and its at-wills before its
-/// attacks. Each has its name in <c>strings/en.json</c>, at <c>&lt;id&gt;.name</c>. A field or a value of the design that no code
-/// reads yet is refused by name, with the step it arrives with. Every id of a loaded record resolves: its at-wills and its
-/// reaction to abilities that a monster may have, its gear to items without properties that fit their places. Monsters need
-/// the tuning, <see cref="MonsterTuningKind"/>'s, and each can exist at every level of its shift: its main and its secondary
-/// ability stay in range, and it has HP.
+/// <c>loadout</c> and an unarmed one has none. Every other key is required, and no other is allowed. Each record has its name in
+/// <c>strings/en.json</c>, at <c>&lt;id&gt;.name</c>. A field or a value of the design that no code reads yet is refused by name,
+/// with the step it arrives with. Every id of a loaded record resolves: its at-wills and its reaction to abilities that a
+/// monster may have, its gear to items without properties that fit their places. Neither of its weapons takes both hands beside
+/// an off-hand item, and a natural attack reaches no further than the loaded weapon tuning allows. Monsters need the tuning
+/// record of <see cref="MonsterTuningKind"/>, and each can exist at every level of its shift: its main and its secondary ability
+/// stay in range, and it has HP.
 /// </summary>
 public sealed class MonstersKind : ContentKind, INamedRecordSource
 {
@@ -103,7 +104,7 @@ public sealed class MonstersKind : ContentKind, INamedRecordSource
     /// <inheritdoc />
     public override void Resolve(ContentSet set)
     {
-        var rows = set.RecordsIn(FileName);
+        var rows = set.RecordsIn(File);
         if (rows.IsEmpty)
         {
             return;
@@ -111,13 +112,14 @@ public sealed class MonstersKind : ContentKind, INamedRecordSource
 
         var tuning = set.Find<MonsterTuning>(MonsterTuning.RecordId)
             ?? throw Fail(RecordsPath, $"there is no {MonsterTuningKind.File}, and a monster's numbers come from it.");
+        int reachMax = (set.Find<WeaponsTuning>(WeaponsTuning.RecordId) ?? WeaponsTuning.Default).ReachMax;
         for (int i = 0; i < rows.Length; i++)
         {
             string at = Item(RecordsPath, i);
             var monster = (MonsterDefinition)rows[i];
             ClassJson.NeedString(set, File, Member(at, "id"), monster.Id + ".name", StringField.Name);
             ResolveAtWills(set, Member(at, "atWills"), monster);
-            ResolveAttacks(set, Member(at, "attacks"), monster.Attacks);
+            ResolveAttacks(set, Member(at, "attacks"), monster.Attacks, reachMax);
             ResolveReaction(set, Member(at, "reaction"), monster.Reaction);
             ResolveLoadout(set, Member(at, "loadout"), monster);
             ResolveLevels(tuning, at, monster);
@@ -167,11 +169,16 @@ public sealed class MonstersKind : ContentKind, INamedRecordSource
         }
     }
 
-    // Each attack is one of the at-wills, so its record exists.
-    private static void ResolveAttacks(ContentSet set, string field, ImmutableArray<MonsterAttack> attacks)
+    // Each attack is one of the at-wills, so its record exists. The longest reach is the loaded weapon tuning's.
+    private static void ResolveAttacks(ContentSet set, string field, ImmutableArray<MonsterAttack> attacks, int reachMax)
     {
         for (int i = 0; i < attacks.Length; i++)
         {
+            if (attacks[i].Natural is { } natural)
+            {
+                Within(File, Member(Member(Item(field, i), "natural"), "reach"), natural.Reach, "reach", 1, reachMax);
+            }
+
             string at = Member(Item(field, i), "ability");
             string id = attacks[i].Ability;
 
@@ -213,16 +220,14 @@ public sealed class MonstersKind : ContentKind, INamedRecordSource
         {
             string at = Member(field, "offHand");
             Gear(set, at, offHand, ItemCategory.Shield, "a shield");
-            if (main.Slot == EquipSlot.TwoHand)
-            {
-                throw Fail(at, $"\"{loadout.MainHand}\" takes both hands.");
-            }
+            NeedFreeHand(at, main, offHand);
         }
 
         if (loadout.Spare is { } spare)
         {
             string at = Member(field, "spare");
-            Gear(set, at, spare, ItemCategory.Weapon, "a weapon");
+            var weapon = Gear(set, at, spare, ItemCategory.Weapon, "a weapon");
+            NeedFreeHand(at, weapon, loadout.OffHand);
             NeedAttackWith(monster, MonsterWeapon.Spare, at, spare);
         }
 
@@ -245,6 +250,15 @@ public sealed class MonstersKind : ContentKind, INamedRecordSource
             ? item
             : throw Fail(
                 field, $"\"{id}\" has properties; issue gear has none, and a carried notable arrives with M1-33 (ENM 15.1).");
+    }
+
+    // The off hand keeps its item whichever weapon is in use, so neither weapon takes both hands beside one.
+    private static void NeedFreeHand(string field, ItemDefinition weapon, string? offHand)
+    {
+        if (offHand is not null && weapon.Slot == EquipSlot.TwoHand)
+        {
+            throw Fail(field, $"\"{weapon.Id}\" takes both hands, so the off hand cannot hold \"{offHand}\".");
+        }
     }
 
     private static void NeedAttackWith(MonsterDefinition monster, MonsterWeapon weapon, string field, string id)
@@ -284,7 +298,8 @@ public sealed class MonstersKind : ContentKind, INamedRecordSource
 
     private static ContentLoadException Fail(string field, string problem) => new(File, field, problem);
 
-    // The order of the reads decides which fault of a record is named.
+    // The order of the reads decides which fault of a record is named. It is the order of the type, but for what a later read
+    // needs: the gear comes before the natural armour, and the gear and the at-wills before the attacks.
     private static MonsterDefinition Monster(ContentFile file, string at, MonsterDto m)
     {
         string id = ItemsKind.PrefixedId(file, Member(at, "id"), m.Id, "monster.");
@@ -550,7 +565,7 @@ public sealed class MonstersKind : ContentKind, INamedRecordSource
         var natural = Need(file, field, dto);
         var type = ParseLowerEnum<DamageType>(file, Member(field, "type"), natural.Type);
         string at = Member(field, "reach");
-        return new NaturalAttack(type, Within(file, at, Need(file, at, natural.Reach), "reach", 1, WeaponsTuning.Default.ReachMax));
+        return new NaturalAttack(type, Need(file, at, natural.Reach)); // Resolve bounds it, by the loaded weapon tuning
     }
 
     // The weapon of the loadout that an attack is made with.
@@ -634,9 +649,12 @@ public sealed class MonstersKind : ContentKind, INamedRecordSource
 
     // A number from min to max; note ends the sentence that refuses another.
     private static int Within(ContentFile file, string field, int value, string what, int min, int max, string note = "") =>
+        Within(file.Name, field, value, what, min, max, note);
+
+    private static int Within(string file, string field, int value, string what, int min, int max, string note = "") =>
         value >= min && value <= max
             ? value
-            : throw new ContentLoadException(file.Name, field, $"the {what} is {value}; it is {min} to {max}{note}.");
+            : throw new ContentLoadException(file, field, $"the {what} is {value}; it is {min} to {max}{note}.");
 
     private sealed class MonstersDto
     {

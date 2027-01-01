@@ -77,6 +77,9 @@ public sealed record MonsterTuning(
     /// <summary>The most levels that a monster may be above or below its room and still have a cost (ENM 10.1).</summary>
     public const int MaxCostSpan = 3;
 
+    /// <summary>How many costs <see cref="LevelCost"/> has: one for each difference of level within <see cref="MaxCostSpan"/>.</summary>
+    public const int CostCount = 2 * MaxCostSpan + 1;
+
     /// <inheritdoc />
     public override void WriteCanonical(CanonicalWriter w)
     {
@@ -101,7 +104,6 @@ public sealed class MonsterTuningKind : ContentKind
     public const string File = "monsters/tuning.json";
 
     private const int RowCount = UnitStats.MaxLevel + 1;
-    private const int CostCount = 2 * MonsterTuning.MaxCostSpan + 1;
     private const int MaxValue = 10_000;
     private const int MaxGuile = 2;
 
@@ -205,12 +207,12 @@ public sealed class MonsterTuningKind : ContentKind
     {
         const string field = "$.levelCost";
         var array = Need(file, field, values);
-        if (array.Length != CostCount)
+        if (array.Length != MonsterTuning.CostCount)
         {
             throw new ContentLoadException(
                 file.Name,
                 field,
-                $"there are {array.Length} costs; there are {CostCount}, from -{MonsterTuning.MaxCostSpan} to +{MonsterTuning.MaxCostSpan} levels.");
+                $"there are {array.Length} costs; there are {MonsterTuning.CostCount}, from -{MonsterTuning.MaxCostSpan} to +{MonsterTuning.MaxCostSpan} levels.");
         }
 
         var costs = ImmutableArray.CreateBuilder<int>(array.Length);

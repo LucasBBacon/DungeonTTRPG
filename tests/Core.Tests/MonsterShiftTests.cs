@@ -7,7 +7,7 @@ using static Dungeon.Core.Tests.ClassRecordKit;
 
 namespace Dungeon.Core.Tests;
 
-/// <summary>M1-22a Task 5: what a monster record gives at each level of its shift (ENM 5.2, 5.4, 7.3, 13.3).</summary>
+/// <summary>M1-22a Task 6: what a monster record gives at each level of its shift (ENM 5.2, 5.4, 7.3, 13.3).</summary>
 public class MonsterShiftTests
 {
     private const string File = MonstersKind.File;
@@ -84,6 +84,18 @@ public class MonsterShiftTests
                 Swap(File, PoacherLevel, "\"id\": \"monster.poacher\", \"nativeLevel\": 2, \"levelShift\": [-2, 2]"),
                 Swap(File, "{\"dexterity\": 2, \"wisdom\": 1}", "{\"dexterity\": 2, \"wisdom\": 2}")).Stats.Abilities);
 
+    /// <summary>Each of the two moves by its own column, also where the table steps one of them and not the other.</summary>
+    [Fact]
+    public void The_main_and_the_secondary_ability_each_follow_their_own_column()
+    {
+        // At level 0 the secondary ability alone is 1 lower; at level 3 the main one alone is 1 higher.
+        var zero = Swap(MonsterTuningKind.File, "\"damageTenths\": 35, \"main\": 2, \"secondary\": 1", "\"damageTenths\": 35, \"main\": 2, \"secondary\": 0");
+        var three = Swap(MonsterTuningKind.File, "\"damageTenths\": 75, \"main\": 3, \"secondary\": 2", "\"damageTenths\": 75, \"main\": 3, \"secondary\": 1");
+        Assert.Equal(new Abilities(0, 0, 2, 0, 0, 0), At("kennel_mastiff", 0, zero).Stats.Abilities);
+        var wide = Swap(File, PoacherLevel, "\"id\": \"monster.poacher\", \"nativeLevel\": 2, \"levelShift\": [-2, 2]");
+        Assert.Equal(new Abilities(0, 3, 0, 0, 1, 0), At("poacher", 3, wide, three).Stats.Abilities);
+    }
+
     /// <summary>W 17.1: the warhammer's d10 needs the free hand, so the shield holds the Huntsman's die at d8.</summary>
     [Fact]
     public void A_shield_keeps_a_versatile_weapon_to_its_one_handed_die()
@@ -125,6 +137,13 @@ public class MonsterShiftTests
     public void Guile_grows_with_proficiency() =>
         Assert.Equal(13, At("huntsman", 5, Swap(File, HuntsmanLevel, "\"id\": \"monster.huntsman\", \"nativeLevel\": 5, \"levelShift\": [0, 1]")).Guile);
 
+    /// <summary>ENM 7.3: proficiency comes from the new level. A Huntsman written at level 4 has +2 there, and +3 at level 5.</summary>
+    [Theory]
+    [InlineData(4, 12)]
+    [InlineData(5, 13)]
+    public void Guile_takes_the_proficiency_of_the_new_level(int level, int guile) =>
+        Assert.Equal(guile, At("huntsman", level, Swap(File, HuntsmanLevel, "\"id\": \"monster.huntsman\", \"nativeLevel\": 4, \"levelShift\": [0, 1]")).Guile);
+
     [Fact]
     public void A_minion_has_the_minions_guile_whatever_its_role() =>
         Assert.Equal(10, At("whelp", 1, Swap(File, "\"role\": \"swarmer\"", "\"role\": \"soldier\"")).Guile);
@@ -156,11 +175,48 @@ public class MonsterShiftTests
     public void Rules_without_the_tuning_throw() =>
         Assert.Throws<InvalidOperationException>(() => Monsters.At(RulesContext.Empty, Rules.FindMonster("monster.whelp")!, 1));
 
+    private static readonly MonsterDefinition Huntsman = Rules.FindMonster("monster.huntsman")!;
+
+    /// <summary>A record built in code skips the loader. A level of its shift that is no level, 0 to 12, is refused as one outside it.</summary>
+    [Theory]
+    [InlineData(12, 13, "met at levels 11 to 12.")]
+    [InlineData(0, -1, "met at levels 0 to 1.")]
+    public void A_level_of_the_shift_that_is_no_level_throws(int native, int level, string says)
+    {
+        var ex = Assert.Throws<ArgumentOutOfRangeException>(
+            () => Monsters.At(Rules, Huntsman with { NativeLevel = native, ShiftMin = -1 }, level));
+        Assert.Equal("level", ex.ParamName);
+        Assert.Contains("\"monster.huntsman\" is " + says, ex.Message, StringComparison.Ordinal);
+    }
+
+    public static TheoryData<string, MonsterDefinition, int> NotLoadable => new()
+    {
+        { "the native level -1 is not 0 to 12", Huntsman with { NativeLevel = -1 }, 0 },
+        { "the native level 13 is not 0 to 12", Huntsman with { NativeLevel = 13, ShiftMin = -1 }, 12 },
+        { "no attacks", Huntsman with { Attacks = default }, 1 },
+        { "no mainHand weapon", Huntsman with { Loadout = null }, 1 },
+        { "no spare weapon", Huntsman with { Attacks = [Huntsman.Attacks[0] with { Item = MonsterWeapon.Spare }] }, 1 },
+        { "no mainHand weapon", Huntsman with { Loadout = Huntsman.Loadout! with { MainHand = "item.weapon.nothing" } }, 1 },
+        { "no mainHand weapon", Huntsman with { Loadout = Huntsman.Loadout! with { MainHand = "item.shield.shield" } }, 1 },
+    };
+
+    /// <summary>What else the loader would have refused is refused by the monster's name, and never as a null or an index.</summary>
+    [Theory]
+    [MemberData(nameof(NotLoadable))]
+    public void A_record_that_the_loader_would_refuse_throws_by_name(string says, MonsterDefinition monster, int level)
+    {
+        var ex = Assert.Throws<ArgumentException>(() => Monsters.At(Rules, monster, level));
+        Assert.Equal("monster", ex.ParamName);
+        Assert.Contains("\"monster.huntsman\"", ex.Message, StringComparison.Ordinal);
+        Assert.Contains(says, ex.Message, StringComparison.Ordinal);
+    }
+
     /// <summary>The loader looks at every level of the shift, not at the native one alone.</summary>
     [Theory]
     [InlineData("\"levelShift\": [-2, 0]", "\"levelShift\": [-2, 2]", "{\"dexterity\": 2, \"wisdom\": 1}", "{\"dexterity\": 5, \"wisdom\": 1}", "abilities.dexterity", "at level 3 the ability is 6")]
     [InlineData("\"levelShift\": [-2, 0]", "\"levelShift\": [-2, 2]", "{\"dexterity\": 2, \"wisdom\": 1}", "{\"dexterity\": 2, \"wisdom\": 5}", "abilities.wisdom", "at level 3 the ability is 6")]
     [InlineData("\"nativeLevel\": 2, \"levelShift\": [-2, 0]", "\"nativeLevel\": 3, \"levelShift\": [-2, 0]", "{\"dexterity\": 2, \"wisdom\": 1}", "{\"dexterity\": 2, \"wisdom\": -3}", "abilities.wisdom", "at level 1 the ability is -4")]
+    [InlineData("\"nativeLevel\": 2, \"levelShift\": [-2, 0]", "\"nativeLevel\": 3, \"levelShift\": [-2, 0]", "{\"dexterity\": 2, \"wisdom\": 1}", "{\"dexterity\": -3, \"wisdom\": 1}", "abilities.dexterity", "at level 1 the ability is -4")]
     [InlineData("\"nativeLevel\": 2, \"levelShift\": [-2, 0]", "\"nativeLevel\": 2, \"levelShift\": [-1, 0]", "\"hp\": 11", "\"hp\": 1", "hp", "at level 1 the HP is 0")]
     public void A_record_that_a_legal_level_breaks_is_refused(string from, string to, string from2, string to2, string field, string says) =>
         RefusedSaying(File, "$.monsters[2]." + field, says, Swap(File, from, to), Swap(File, from2, to2));

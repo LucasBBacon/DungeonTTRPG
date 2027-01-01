@@ -5,10 +5,13 @@ using Xunit;
 
 namespace Dungeon.Core.Tests;
 
-/// <summary>M1-22a Task 7: what a monster costs (ENM 7.1, 10.1), and how the Kennel Wood's groups split their experience by it (ENM 16).</summary>
+/// <summary>
+/// M1-22a Task 7: what a monster costs (ENM 7.1, 10.1), and how the Kennel Wood's groups split their experience by it (ENM 16).
+/// </summary>
 public class MonsterCostTests
 {
-    private static readonly MonsterTuning Tuning = ItemFixtures.Repository().All<MonsterTuning>()[0];
+    private static readonly RulesContext Rules = RulesContext.Create(ItemFixtures.Repository());
+    private static readonly MonsterTuning Tuning = Rules.MonsterTuning!;
 
     [Theory]
     [InlineData(-3, 4, 2)]
@@ -24,21 +27,61 @@ public class MonsterCostTests
         {
             Assert.Equal(
                 (standard, minion),
-                (MonsterCost.Of(Tuning, room + difference, UnitRank.Standard, room), MonsterCost.Of(Tuning, room + difference, UnitRank.Minion, room)));
+                (Cost(UnitRank.Standard), Cost(UnitRank.Minion)));
+
+            int Cost(UnitRank rank) => MonsterCost.Of(Tuning, room + difference, rank, room);
         }
     }
 
     [Theory]
-    [InlineData(4, 0)]
-    [InlineData(0, 4)]
-    public void A_level_more_than_3_from_the_rooms_has_no_cost(int level, int room) =>
-        Assert.Throws<ArgumentOutOfRangeException>(() => MonsterCost.Of(Tuning, level, UnitRank.Standard, room));
+    [InlineData(4, UnitRank.Standard, 0)]
+    [InlineData(0, UnitRank.Standard, 4)]
+    [InlineData(4, UnitRank.Minion, 0)]
+    public void A_level_more_than_3_from_the_rooms_has_no_cost(int level, UnitRank rank, int room)
+    {
+        var ex = Assert.Throws<ArgumentOutOfRangeException>(() => MonsterCost.Of(Tuning, level, rank, room));
+        Assert.Equal("level", ex.ParamName);
+        Assert.Contains($"at most 3 from its room's, which is {room}.", ex.Message, StringComparison.Ordinal);
+    }
 
+    /// <summary>A number that is no level is refused by its own name, also where the two are close, or where their difference wraps.</summary>
     [Theory]
-    [InlineData(UnitRank.Elite)]
-    [InlineData(UnitRank.Boss)]
-    public void A_rank_without_a_cost_by_level_throws(UnitRank rank) =>
-        Assert.Throws<ArgumentOutOfRangeException>(() => MonsterCost.Of(Tuning, 1, rank, 1));
+    [InlineData(-1, 0, "level")]
+    [InlineData(13, 12, "level")]
+    [InlineData(-5, -5, "level")]
+    [InlineData(0, -1, "roomLevel")]
+    [InlineData(12, 13, "roomLevel")]
+    [InlineData(int.MinValue, int.MaxValue, "level")]
+    [InlineData(0, int.MinValue, "roomLevel")]
+    public void A_number_that_is_no_level_has_no_cost(int level, int room, string names)
+    {
+        var ex = Assert.Throws<ArgumentOutOfRangeException>(() => MonsterCost.Of(Tuning, level, UnitRank.Standard, room));
+        Assert.Equal(names, ex.ParamName);
+        Assert.Contains("A level is 0 to 12.", ex.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>The rank is looked at first: no level gives an elite or a boss a cost.</summary>
+    [Theory]
+    [InlineData(UnitRank.Elite, 1)]
+    [InlineData(UnitRank.Boss, 1)]
+    [InlineData(UnitRank.Elite, 9)]
+    public void A_rank_without_a_cost_by_level_throws(UnitRank rank, int level)
+    {
+        var ex = Assert.Throws<ArgumentOutOfRangeException>(() => MonsterCost.Of(Tuning, level, rank, 1));
+        Assert.Equal("rank", ex.ParamName);
+    }
+
+    /// <summary>A tuning built in code skips the loader, which asks for 7 costs.</summary>
+    [Fact]
+    public void A_cost_row_of_another_length_throws()
+    {
+        foreach (var costs in new[] { default, [], Tuning.LevelCost.RemoveAt(6), Tuning.LevelCost.Add(40) })
+        {
+            var ex = Assert.Throws<ArgumentException>(() => MonsterCost.Of(Tuning with { LevelCost = costs }, 1, UnitRank.Standard, 1));
+            Assert.Equal("tuning", ex.ParamName);
+            Assert.Contains("there are 7", ex.Message, StringComparison.Ordinal);
+        }
+    }
 
     /// <summary>
     /// The Kennel Wood's groups (EP 6.17, 7.3; open decisions ruling 3): a patrol, a level 0 Mastiff; the first guard post, a
@@ -53,14 +96,13 @@ public class MonsterCostTests
     [InlineData(ExperienceRules.Lair, 2, "monster.kennel_mastiff 2, monster.whelp 2, monster.whelp 2", "10, 3, 3", "88, 26, 26")]
     public void A_groups_experience_is_split_by_its_costs(int band, int room, string members, string costs, string shares)
     {
-        var rules = RulesContext.Create(ItemFixtures.Repository());
         ImmutableArray<int> cost =
         [
             .. members.Split(", ").Select(member =>
             {
                 string[] parts = member.Split(' ');
-                var monster = rules.FindMonster(parts[0])!;
-                int level = Monsters.At(rules, monster, int.Parse(parts[1])).Stats.Level; // a level of its shift
+                var monster = Rules.FindMonster(parts[0])!;
+                int level = Monsters.At(Rules, monster, int.Parse(parts[1])).Stats.Level; // a level of its shift
                 return MonsterCost.Of(Tuning, level, monster.Rank, room);
             }),
         ];

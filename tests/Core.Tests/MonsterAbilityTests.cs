@@ -13,7 +13,12 @@ public class MonsterAbilityTests
 
     public static TheoryData<string> AllIds => [.. Ids];
 
-    private static AbilityDefinition Ability(string id) => ItemFixtures.Repository().Find<AbilityDefinition>(id)!;
+    private static AbilityDefinition Ability(string id)
+    {
+        var ability = ItemFixtures.Repository().Find<AbilityDefinition>(id);
+        Assert.True(ability is not null, $"there is no ability \"{id}\"");
+        return ability;
+    }
 
     // The weapon or the natural block gives the die, the type and the reach, and the monster's row the flat (ENM 5.3), so a record
     // has no damage part, no range and no number of its own.
@@ -55,8 +60,14 @@ public class MonsterAbilityTests
     public void Each_record_has_its_name(string id, string name)
     {
         var set = ItemFixtures.Repository();
-        var entry = set.Find<StringEntry>($"ability.{id}.name")!;
-        Assert.Equal((name, StringField.Name), (entry.Text, entry.Field));
-        Assert.Contains(set.All<NameListRecord>(), r => r.Name == name || r.Name.StartsWith(name + " (", StringComparison.Ordinal));
+        var entry = set.Find<StringEntry>($"ability.{id}.name");
+        Assert.Equal((name, StringField.Name), (entry?.Text, entry?.Field));
+
+        // No check reads an ability's name, so this holds each to the list: a name that it retires or renames fails here.
+        var listed = set.All<NameListRecord>()
+            .Where(r => r.Name == name || r.Name.StartsWith(name + " (", StringComparison.Ordinal))
+            .ToList();
+        Assert.NotEmpty(listed);
+        Assert.All(listed, r => Assert.Equal("final", r.OutcomeKind));
     }
 }

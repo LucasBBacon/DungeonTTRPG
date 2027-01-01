@@ -137,7 +137,7 @@ public class ClassCheckTests
         if (fails)
         {
             Fails(
-                new MissingRestDefensiveToolCheck(), Abilities, "$.abilities[29].heal.permille",
+                new MissingRestDefensiveToolCheck(), Abilities, AppendedAbility + ".heal.permille",
                 $"heals {permille} permille of Recovery; the limit for \"feature.test.patch_up\" is 500", edits);
         }
         else
@@ -253,9 +253,9 @@ public class ClassCheckTests
     // The cost counts at every built level from the link's on, and an empty pool is reported once, as empty.
     [Theory]
     [InlineData("[2, 2, 2]", 1, null, null)]
-    [InlineData("[2, 1, 2]", 1, "$.abilities[29].pool.count", "holds 1 at level 2")]
-    [InlineData("[2, 2, 1]", 1, "$.abilities[29].pool.count", "holds 1 at level 3")]
-    [InlineData("[1, 2, 2]", 1, "$.abilities[29].pool.count", "holds 1 at level 1")]
+    [InlineData("[2, 1, 2]", 1, AppendedAbility + ".pool.count", "holds 1 at level 2")]
+    [InlineData("[2, 2, 1]", 1, AppendedAbility + ".pool.count", "holds 1 at level 3")]
+    [InlineData("[1, 2, 2]", 1, AppendedAbility + ".pool.count", "holds 1 at level 1")]
     [InlineData("[1, 2, 2]", 2, null, null)]
     [InlineData("[2, 0, 2]", 1, "$.classes[0].pools[2]", "holds 0 at level 2")]
     public void A_cost_is_held_to_its_pool_from_the_links_level(string max, int level, string? field, string? says)
@@ -278,7 +278,7 @@ public class ClassCheckTests
     [InlineData(2, 0)]
     public void An_options_cost_is_held_from_its_rank(int level, int failures) =>
         Assert.Equal(
-            Enumerable.Repeat("$.abilities[29].pool.count", failures),
+            Enumerable.Repeat(AppendedAbility + ".pool.count", failures),
             new ClassPoolsCheck().Run(ItemFixtures.RepositoryWith(
                 [
                     Append(Abilities, "  {\"id\": \"ability.test.big\", \"kind\": \"limited\", \"cost\": \"onHit\", \"pool\": {\"id\": \"pool.techniques\", \"count\": 2}}"),
@@ -589,9 +589,32 @@ public class ClassCheckTests
             Swap(Classes, "\"pool\": \"pool.surge\", \"effectKinds\": [\"action.extra\"]", "\"effectKinds\": [\"action.extra\"]"),
             OnslaughtLinks(Shout),
             Ungranted("ability.vanguard.onslaught"),
-            Swap(MonstersKind.File, "[\"natural.claw\", \"act.shove\", \"act.shove_prone\"]", $"[\"natural.claw\", \"{Shout}\"]"))));
-        Assert.Equal((MonstersKind.File, "$.monsters[1].atWills[1]"), (failure.File, failure.Field));
+            Swap(MonstersKind.File, "[\"natural.claw\", \"act.shove\", \"act.shove_prone\"]", $"[\"natural.claw\", \"act.shove\", \"{Shout}\"]"))));
+        Assert.Equal((MonstersKind.File, "$.monsters[1].atWills[2]"), (failure.File, failure.Field));
         Assert.Contains($"\"monster.kennel_mastiff\" names \"{Shout}\" of the class layer", failure.Problem, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The check reads a monster's at-wills alone. Its attacks need no look, since each is one of the at-wills, and its reaction
+    /// needs none, since no feature and no option can link a reaction. Both are refusals at load, and the check rests on them.
+    /// </summary>
+    [Fact]
+    public void A_classs_ability_reaches_a_monster_by_its_at_wills_alone()
+    {
+        RefusedSaying(
+            MonstersKind.File, "$.monsters[1].attacks[0].ability", "is not one of the monster's at-wills",
+            Swap(MonstersKind.File, "{\"ability\": \"natural.claw\"", $"{{\"ability\": \"{Onslaught}\""));
+        RefusedSaying(
+            Classes, "$.classes[0].features[2].trigger", "costs reaction, which is not the trigger",
+            Swap(Classes, "\"pool\": \"pool.surge\", \"effectKinds\": [\"action.extra\"]", "\"effectKinds\": [\"action.extra\"]"),
+            OnslaughtLinks("react.interpose"),
+            Ungranted(Onslaught));
+        RefusedSaying(
+            OptionsKind.File, "$.options[3].trigger", "costs reaction, which is not the trigger",
+            [
+                Append(Abilities, "  {\"id\": \"ability.test.ward\", \"kind\": \"reaction\", \"cost\": \"reaction\", \"pool\": {\"id\": \"pool.techniques\", \"count\": 1}, \"reaction\": {\"trigger\": \"attackRoll\", \"bonus\": 2}}"),
+                .. Option("test.ward", "ability.test.ward"),
+            ]);
     }
 
     [Theory]

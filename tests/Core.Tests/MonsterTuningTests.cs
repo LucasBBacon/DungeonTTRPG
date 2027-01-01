@@ -37,9 +37,11 @@ public class MonsterTuningTests
 
     private const string Row1 = "{\"level\": 1, \"hp\": 12, \"damageTenths\": 45, \"main\": 2, \"secondary\": 1}";
     private const string Row3 = "{\"level\": 3, \"hp\": 18, \"damageTenths\": 75, \"main\": 3, \"secondary\": 2}";
+    private const string Row12 = "{\"level\": 12, \"hp\": 62, \"damageTenths\": 225, \"main\": 5, \"secondary\": 4}";
 
     [Theory]
     [InlineData(Row1 + ",", "", "rows", "there are 12 rows")]
+    [InlineData(Row12, Row12 + ", {\"level\": 13, \"hp\": 63, \"damageTenths\": 226, \"main\": 5, \"secondary\": 4}", "rows", "there are 14 rows")]
     [InlineData(Row1, "null", "rows[1]", "missing")]
     [InlineData("{\"level\": 1,", "{", "rows[1].level", "missing")]
     [InlineData("{\"level\": 1,", "{\"level\": 2,", "rows[1].level", "this is 1")]
@@ -70,6 +72,20 @@ public class MonsterTuningTests
     [InlineData("[4, 5, 7, 10, 14, 20, 28]", "[4, null, 7, 10, 14, 20, 28]", "levelCost[1]", "missing")]
     public void Tuning_refusals(string from, string to, string field, string says) =>
         RefusedSaying(File, "$." + field, says, Swap(File, from, to));
+
+    /// <summary>The highest value of each bound loads: 10000 for the HP, the damage and a cost, and 2 for a role's guile.</summary>
+    [Fact]
+    public void The_highest_legal_values_load()
+    {
+        var t = ItemFixtures.RepositoryWith(
+            Swap(File, "\"hp\": 62", "\"hp\": 10000"),
+            Swap(File, "\"damageTenths\": 225", "\"damageTenths\": 10000"),
+            Swap(File, "20, 28]", "20, 10000]"),
+            Swap(File, "\"soldier\": {\"guile\": 0}", "\"soldier\": {\"guile\": 2}")).Find<MonsterTuning>(MonsterTuning.RecordId)!;
+        Assert.Equal(
+            (10_000, 10_000, 10_000, 2),
+            (t.Rows[12].Hp, t.Rows[12].DamageTenths, t.LevelCost[6], t.Roles[(int)MonsterRole.Soldier].Guile));
+    }
 
     [Theory]
     [InlineData("{}", "rows")]

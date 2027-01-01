@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Immutable;
 using System.Linq;
+using Dungeon.Core.ClassModel;
 using Dungeon.Core.Effects;
 using Dungeon.Core.Items;
 using Dungeon.Core.Stats;
@@ -44,8 +45,11 @@ public static class Monsters
     /// The numbers of <paramref name="monster"/> at <paramref name="level"/>. The HP and each flat scale by the target table's
     /// HP and damage per hit, rounded down, but a minion's HP stays 1. The main and the secondary ability move as the table's do,
     /// and no other ability moves. Each die is the one that the attack's weapon, or a natural attack, rolls at the new level
-    /// (<see cref="MonsterWeapons"/>). Throws <see cref="ArgumentOutOfRangeException"/> for a level outside the record's shift,
-    /// and <see cref="InvalidOperationException"/> if <paramref name="rules"/> has no monster tuning.
+    /// (<see cref="MonsterWeapons"/>). Throws <see cref="ArgumentOutOfRangeException"/> for a level that is outside the record's
+    /// shift or is no level, and <see cref="InvalidOperationException"/> if <paramref name="rules"/> has no monster tuning. Every
+    /// record that <paramref name="rules"/> was loaded with has its numbers; one built in code throws
+    /// <see cref="ArgumentException"/> where its native level is no level, or it has no attacks, or <paramref name="rules"/> has
+    /// no weapon where an attack wants one.
     /// </summary>
     public static MonsterNumbers At(RulesContext rules, MonsterDefinition monster, int level)
     {
@@ -53,8 +57,18 @@ public static class Monsters
         ArgumentNullException.ThrowIfNull(monster);
         var tuning = rules.MonsterTuning
             ?? throw new InvalidOperationException($"The rules have no {MonsterTuningKind.File}, and a monster's numbers come from it.");
-        int lowest = monster.NativeLevel + monster.ShiftMin;
-        int highest = monster.NativeLevel + monster.ShiftMax;
+        if (monster.NativeLevel is < UnitStats.MinLevel or > UnitStats.MaxLevel)
+        {
+            throw Unusable(monster, $"the native level {monster.NativeLevel} is not {UnitStats.MinLevel} to {UnitStats.MaxLevel}");
+        }
+
+        if (monster.Attacks.IsDefault)
+        {
+            throw Unusable(monster, "it has no attacks");
+        }
+
+        int lowest = Math.Max(monster.NativeLevel + monster.ShiftMin, UnitStats.MinLevel);
+        int highest = Math.Min(monster.NativeLevel + monster.ShiftMax, UnitStats.MaxLevel);
         if (level < lowest || level > highest)
         {
             throw new ArgumentOutOfRangeException(nameof(level), level, $"\"{monster.Id}\" is met at levels {lowest} to {highest}.");
@@ -121,9 +135,12 @@ public static class Monsters
             return MonsterWeapons.NaturalDie(rules.Weapons, level, minion);
         }
 
-        // The loader has found the weapon in the loadout and its record among the items.
-        var loadout = monster.Loadout!;
-        var weapon = rules.FindItem(loadout[place]!)!.Weapon!;
-        return MonsterWeapons.Die(rules.Weapons, weapon, level, minion, offHandEmpty: loadout.OffHand is null);
+        return monster.Loadout is { } loadout && loadout[place] is { } id && rules.FindItem(id)?.Weapon is { } weapon
+            ? MonsterWeapons.Die(rules.Weapons, weapon, level, minion, offHandEmpty: loadout.OffHand is null)
+            : throw Unusable(monster, $"the rules have no {ClassJson.Token(place)} weapon for \"{attack.Ability}\"");
     }
+
+    // The loader refuses each of these, so only a record built in code has one.
+    private static ArgumentException Unusable(MonsterDefinition monster, string why) =>
+        new($"\"{monster.Id}\" has no numbers: {why}.", nameof(monster));
 }
