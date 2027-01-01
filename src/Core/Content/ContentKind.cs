@@ -72,6 +72,7 @@ public static class ContentKinds
             new PropertiesKind(),
             new VerbsKind(),
             new WeaponsKind(),
+            new MonstersKind(),
             new MonsterTuningKind(),
             new GreyedReasonKind(),
             new NameListKind(),

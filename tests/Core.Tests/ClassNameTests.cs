@@ -1,5 +1,6 @@
 using Dungeon.Core.ClassModel;
 using Dungeon.Core.Content;
+using Dungeon.Core.MonsterModel;
 using Dungeon.Core.Validation;
 using Dungeon.Core.Validation.Checks;
 using Xunit;
@@ -17,7 +18,7 @@ public class ClassNameTests
     public void The_class_kinds_name_their_records()
     {
         var set = ItemFixtures.Repository();
-        var names = ContentKinds.All.OfType<INamedRecordSource>().SelectMany(s => s.NamedRecords(set)).ToList();
+        var names = ContentKinds.All.OfType<INamedRecordSource>().Where(s => s is not MonstersKind).SelectMany(s => s.NamedRecords(set)).ToList();
 
         Assert.Equal(
             ["Vanguard", "Patch Up", "Techniques", "Onslaught", "Momentum", "Empower", "Hew", "Press", "Bar the Way", "Weaponmaster", "Practised Hand", "Drive Through", "Grim Resolve", "Pivot"],
